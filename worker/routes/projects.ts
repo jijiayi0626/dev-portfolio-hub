@@ -83,7 +83,7 @@ admin.get('/projects/:id', async (c) => {
   if (!project) return c.json({ code: 404, message: '项目不存在' }, 404)
   const changelogs = await dbAll<any>(
     c.env,
-    'SELECT * FROM changelogs WHERE project_id = ? ORDER BY released_at DESC, id DESC',
+    'SELECT * FROM changelogs WHERE project_id = ? ORDER BY released_at DESC, id ASC',
     [id],
   )
   return c.json({ code: 0, data: { project: rowToProject(project), changelogs } })

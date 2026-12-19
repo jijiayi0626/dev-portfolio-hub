@@ -9,14 +9,15 @@
 - 项目卡片流：封面 / 渐变占位、简介、技术栈标签、维护状态、Star、更新时间
 - 搜索 + 按状态 / 技术栈筛选
 - 项目详情：图片画廊、Markdown 正文、在线预览与仓库链接、更新日志时间线
-- 深浅色主题、响应式布局、About 页
+- 深/浅色主题、响应式布局、About 页
+- `/rss.xml`（项目与更新日志动态）、`/sitemap.xml`、`/robots.txt`
 
 ### 后台（登录后可见）
 
 | 模块 | 说明 |
 | --- | --- |
 | **项目管理** | 项目 CRUD、置顶 / 排序、公开 / 私有切换；Markdown 编辑器（实时预览）；封面上传与多图画廊；更新日志增删；「AI 生成简介」 |
-| **GitHub 管理** | 我的仓库（一键导入为项目）；**我贡献过的外部项目**（年度贡献热力图、PR / Issue / Commit 构成、逐仓库贡献明细）；组织与成员 |
+| **GitHub 管理** | 我的仓库（单个 / 一键全部导入为项目）；**GitHub Releases 同步为更新日志**（单个项目或全部）；**我贡献过的外部项目**（年度贡献热力图、PR / Issue / Commit 构成、逐仓库贡献明细）；组织与成员 |
 | **Cloudflare 管理** | 账号概览与近 7 天 Workers 请求量；Workers / Pages / D1 / KV / R2 列表；域名与 DNS 记录（新增 / 删除） |
 | **MCP 与 AI** | OpenAI 兼容接口配置；生成简介 / 整理更新日志；基于项目数据的自然语言对话查询；外部 MCP Server 管理与连通性测试（Streamable HTTP） |
 | **站点设置** | 站点名称、标题、简介、社交链接、页脚；操作审计日志 |
@@ -127,7 +128,7 @@ pnpm exec wrangler dev           # 打开 http://127.0.0.1:8787
 
    首次部署后访问 `https://dev-portfolio-hub.<你的子域>.workers.dev`。
 
-5. **（可选）绑定自定义域名**：在 Cloudflare 控制台给 Worker 添加 Custom Domain，或使用 `routes` 配置。本项目使用 `not_found_handling = single-page-application` 与 `run_worker_first = ["/api/*"]`，SPA 刷新与 `/api/*` 都不会 404。
+5. **（可选）绑定自定义域名**：在 Cloudflare 控制台给 Worker 添加 Custom Domain，或使用 `routes` 配置。本项目使用 `not_found_handling = single-page-application`，并将 `/api/*`、`/rss.xml`、`/sitemap.xml`、`/robots.txt` 放进 `run_worker_first`，SPA 刷新、API 与动态订阅源都不会 404。
 
 ### 自动部署（GitHub Actions）
 

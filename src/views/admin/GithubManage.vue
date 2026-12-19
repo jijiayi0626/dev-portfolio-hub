@@ -14,6 +14,7 @@ import {
   X,
   GitCommitHorizontal,
   Award,
+  History,
 } from 'lucide-vue-next'
 import { api } from '../../lib/api'
 import { formatDate, relativeTime, compactNumber } from '../../lib/format'
@@ -74,6 +75,41 @@ async function importRepo(r: any) {
     toastError(e, '导入失败')
   } finally {
     importing.value = ''
+  }
+}
+
+const bulkImporting = ref(false)
+async function importAllRepos() {
+  if (!confirm('把 GitHub 上还没有对应项目的仓库全部导入为项目？已有项目会按仓库地址跳过。')) return
+  bulkImporting.value = true
+  try {
+    const res = await api<{ total: number; created: number; skipped: number }>('/api/admin/github/import-all', {
+      method: 'POST',
+      body: JSON.stringify({}),
+    })
+    toast(`扫描 ${res.total} 个仓库：新建 ${res.created} 个项目，跳过 ${res.skipped} 个`, 'success')
+    await loadRepos()
+  } catch (e) {
+    toastError(e, '批量导入失败')
+  } finally {
+    bulkImporting.value = false
+  }
+}
+
+const syncingReleases = ref(false)
+async function syncAllReleases() {
+  syncingReleases.value = true
+  try {
+    const res = await api<{ projects: number; inserted: number; skipped: number; failed: number }>(
+      '/api/admin/github/sync-releases',
+      { method: 'POST', body: JSON.stringify({}) },
+    )
+    const msg = `检查 ${res.projects} 个仓库：新增 ${res.inserted} 条更新日志，跳过 ${res.skipped} 条已有${res.failed ? `，${res.failed} 个失败` : ''}`
+    toast(msg, res.failed ? 'error' : res.inserted ? 'success' : 'info')
+  } catch (e) {
+    toastError(e, '同步更新日志失败')
+  } finally {
+    syncingReleases.value = false
   }
 }
 
@@ -175,7 +211,15 @@ const ratePercent = computed(() => {
         <h1 class="text-[20px] font-semibold tracking-tight">GitHub 管理</h1>
         <p class="mt-1 text-[13px] text-[var(--muted)]">我的仓库、我参与贡献的外部项目，以及组织成员</p>
       </div>
-      <button class="btn" :disabled="reposLoading" @click="loadRepos(true)"><RefreshCw :size="14" :class="{ 'animate-spin': reposLoading }" /> 同步最新数据</button>
+      <div class="flex flex-wrap gap-2">
+        <button class="btn" :disabled="syncingReleases" title="读取所有项目的 GitHub Releases，写成更新日志" @click="syncAllReleases">
+          <History :size="14" :class="{ 'animate-spin': syncingReleases }" /> {{ syncingReleases ? '同步中…' : '同步 Releases 到更新日志' }}
+        </button>
+        <button class="btn" :disabled="bulkImporting" title="把还没有对应项目的仓库全部导入" @click="importAllRepos">
+          <Download :size="14" :class="{ 'animate-pulse': bulkImporting }" /> {{ bulkImporting ? '导入中…' : '全部导入为项目' }}
+        </button>
+        <button class="btn" :disabled="reposLoading" @click="loadRepos(true)"><RefreshCw :size="14" :class="{ 'animate-spin': reposLoading }" /> 同步最新数据</button>
+      </div>
     </div>
 
     <!-- 账号概览 -->

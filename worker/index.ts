@@ -7,6 +7,7 @@ import projectsRoutes from './routes/projects'
 import cfRoutes from './routes/cf'
 import githubRoutes from './routes/github'
 import aiRoutes from './routes/ai'
+import feedRoutes from './routes/feed'
 import { requireAuth, sameOriginGuard } from './lib/auth'
 
 const app = new Hono<AppEnv>()
@@ -18,6 +19,8 @@ app.get('/api/health', (c) => c.json({ code: 0, data: { ok: true, ts: Date.now()
 app.route('/api/auth', authRoutes)
 app.route('/api/public', publicRoutes)
 app.route('/api/assets', assetsRoutes)
+// RSS / sitemap / robots：非 /api 路径，需要 wrangler.jsonc 里 run_worker_first 覆盖
+app.route('/', feedRoutes)
 
 const admin = new Hono<AppEnv>()
 admin.use('*', requireAuth)

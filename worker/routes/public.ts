@@ -64,7 +64,7 @@ publicRoutes.get('/projects/:slug', async (c) => {
   const changelogs = await dbAll<any>(
     c.env,
     `SELECT id, version, title, content, released_at, created_at FROM changelogs
-     WHERE project_id = ? ORDER BY released_at DESC, id DESC`,
+     WHERE project_id = ? ORDER BY released_at DESC, id ASC`,
     [project.id],
   )
   return c.json({

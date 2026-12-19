@@ -10,6 +10,7 @@ const site = useSiteStore()
       <div class="flex items-center gap-4">
         <a v-if="site.settings.social_github" :href="site.settings.social_github" target="_blank" rel="noopener" class="hover:text-[var(--text)]">GitHub</a>
         <a v-if="site.settings.social_email" :href="`mailto:${site.settings.social_email}`" class="hover:text-[var(--text)]">Email</a>
+        <a href="/rss.xml" target="_blank" rel="noopener" class="hover:text-[var(--text)]">RSS</a>
         <RouterLink to="/login" class="hover:text-[var(--text)]">后台登录</RouterLink>
       </div>
     </div>

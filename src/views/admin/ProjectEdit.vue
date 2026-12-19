@@ -12,6 +12,7 @@ import {
   Eye,
   Image as ImageIcon,
   History,
+  RefreshCw,
 } from 'lucide-vue-next'
 import { api, uploadImage } from '../../lib/api'
 import { renderMarkdown } from '../../lib/markdown'
@@ -183,6 +184,27 @@ async function aiSummary() {
   }
 }
 
+const syncingReleases = ref(false)
+async function syncReleases() {
+  if (isNew.value) return
+  syncingReleases.value = true
+  try {
+    const res = await api<{ inserted: number; skipped: number; failed: number }>('/api/admin/github/sync-releases', {
+      method: 'POST',
+      body: JSON.stringify({ project_id: id.value }),
+    })
+    toast(
+      res.inserted ? `已从 GitHub 同步 ${res.inserted} 条更新日志${res.skipped ? `，跳过 ${res.skipped} 条已有记录` : ''}` : `没有新 Release（已有 ${res.skipped} 条）`,
+      res.inserted ? 'success' : 'info',
+    )
+    await load()
+  } catch (e) {
+    toastError(e, '同步失败')
+  } finally {
+    syncingReleases.value = false
+  }
+}
+
 async function addChangelog() {
   if (!newLog.value.version.trim() && !newLog.value.title.trim()) return toast('版本号或标题至少填一个', 'error')
   try {
@@ -314,7 +336,19 @@ async function removeChangelog(log: any) {
 
         <!-- 更新日志 -->
         <div v-if="!isNew" class="card p-5">
-          <h2 class="mb-4 flex items-center gap-1.5 text-[13px] font-semibold"><History :size="14" class="text-[var(--accent)]" /> 更新日志</h2>
+          <div class="mb-4 flex items-center justify-between gap-2">
+            <h2 class="flex items-center gap-1.5 text-[13px] font-semibold"><History :size="14" class="text-[var(--accent)]" /> 更新日志</h2>
+            <button
+              v-if="form.repo_url.includes('github.com')"
+              class="btn btn-sm"
+              :disabled="syncingReleases"
+              title="读取仓库的 GitHub Releases 并写成更新日志，已存在的版本号会自动跳过"
+              @click="syncReleases"
+            >
+              <RefreshCw :size="12" :class="{ 'animate-spin': syncingReleases }" />
+              {{ syncingReleases ? '同步中…' : '从 GitHub 同步 Release' }}
+            </button>
+          </div>
           <div class="mb-4 grid gap-3 rounded-xl border border-[var(--border)] bg-[var(--surface-2)] p-3.5 sm:grid-cols-3">
             <div>
               <label class="label">版本号</label>

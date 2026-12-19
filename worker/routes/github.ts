@@ -1,7 +1,7 @@
 import { Hono } from 'hono'
 import type { AppEnv } from '../env'
 import { gh, ghGraphQL } from '../lib/github'
-import { audit, dbFirst, dbRun } from '../lib/db'
+import { audit, dbAll, dbFirst, dbRun } from '../lib/db'
 
 const github = new Hono<AppEnv>()
 
@@ -361,24 +361,31 @@ github.get('/orgs', async (c) => {
   return c.json({ code: 0, data: { list } })
 })
 
-/** 把一个 GitHub 仓库导入为项目条目 */
-github.post('/import', async (c) => {
-  const body = await c.req.json<any>().catch(() => ({}))
-  const fullName = String(body.full_name || '').trim()
-  if (!fullName || !fullName.includes('/')) return c.json({ code: 400, message: '缺少 full_name' }, 400)
-  const repo = await gh(c.env, `/repos/${fullName}`)
-  const baseSlug = repo.name.toLowerCase().replace(/[^a-z0-9]+/g, '-')
+function repoBaseSlug(name: string): string {
+  return (name || 'repo').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '') || 'repo'
+}
+
+/** 把仓库写进 projects 表；已存在（按 repo_url 判断）则跳过 */
+async function importRepoAsProject(
+  env: any,
+  repo: any,
+  sortOrder = 0,
+): Promise<{ created: boolean; id: number; slug: string }> {
+  const existing = await dbFirst<any>(env, 'SELECT id, slug FROM projects WHERE repo_url = ?', [repo.html_url || ''])
+  if (existing) return { created: false, id: existing.id, slug: existing.slug }
+
+  const baseSlug = repoBaseSlug(repo.name)
   let slug = baseSlug
   let n = 2
   for (;;) {
-    const exists = await dbFirst<any>(c.env, 'SELECT id FROM projects WHERE slug = ?', [slug])
-    if (!exists) break
+    const taken = await dbFirst<any>(env, 'SELECT id FROM projects WHERE slug = ?', [slug])
+    if (!taken) break
     slug = `${baseSlug}-${n++}`
   }
   const res = await dbRun(
-    c.env,
-    `INSERT INTO projects (slug, name, summary, description, demo_url, repo_url, tech_stack, status, visibility, stars, language)
-     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+    env,
+    `INSERT INTO projects (slug, name, summary, description, demo_url, repo_url, tech_stack, status, visibility, sort_order, stars, language, last_synced_at)
+     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, datetime('now'))`,
     [
       slug,
       repo.name,
@@ -389,14 +396,137 @@ github.post('/import', async (c) => {
       JSON.stringify(repo.language ? [repo.language] : []),
       repo.archived ? 'archived' : 'active',
       repo.private ? 'private' : 'public',
+      sortOrder,
       repo.stargazers_count || 0,
       repo.language || '',
     ],
   )
-  const id = res.meta?.last_row_id
+  return { created: true, id: res.meta?.last_row_id as number, slug }
+}
+
+/** 把一个 GitHub 仓库导入为项目条目 */
+github.post('/import', async (c) => {
+  const body = await c.req.json<any>().catch(() => ({}))
+  const fullName = String(body.full_name || '').trim()
+  if (!fullName || !fullName.includes('/')) return c.json({ code: 400, message: '缺少 full_name' }, 400)
+  const repo = await gh(c.env, `/repos/${fullName}`)
+  const result = await importRepoAsProject(c.env, repo)
   const user = c.get('user') as any
-  await audit(c.env, user?.name || 'admin', 'project.import', 'project', id, { full_name: fullName })
-  return c.json({ code: 0, data: { id, slug } })
+  if (result.created) {
+    await audit(c.env, user?.name || 'admin', 'project.import', 'project', result.id, { full_name: fullName })
+  }
+  return c.json({ code: 0, data: { id: result.id, slug: result.slug, created: result.created } })
+})
+
+/** 把名下所有仓库批量导入为项目（按 repo_url 去重，排序号顺延到现有项目之后） */
+github.post('/import-all', async (c) => {
+  const all: any[] = []
+  for (let page = 1; page <= 3; page++) {
+    const batch = await gh(
+      c.env,
+      `/user/repos?per_page=100&page=${page}&sort=updated&affiliation=owner,collaborator,organization_member`,
+    )
+    if (!Array.isArray(batch) || !batch.length) break
+    all.push(...batch)
+    if (batch.length < 100) break
+  }
+
+  let maxSort = Number((await dbFirst<any>(c.env, 'SELECT COALESCE(MAX(sort_order), 0) AS m FROM projects'))?.m || 0)
+  let created = 0
+  let skipped = 0
+  const items: { full_name: string; id: number; slug: string; created: boolean }[] = []
+  for (const repo of all) {
+    const r = await importRepoAsProject(c.env, repo, maxSort + 10)
+    if (r.created) {
+      created++
+      maxSort += 10
+    } else {
+      skipped++
+    }
+    items.push({ full_name: repo.full_name, id: r.id, slug: r.slug, created: r.created })
+  }
+
+  const user = c.get('user') as any
+  await audit(c.env, user?.name || 'admin', 'project.importAll', 'project', 'all', { total: all.length, created, skipped })
+  return c.json({ code: 0, data: { total: all.length, created, skipped, items } })
+})
+
+/** 去掉 release 标题里重复的版本号前缀，比如 "v1.5.1 · 主色调整" → "主色调整" */
+function cleanReleaseTitle(name: string, version: string): string {
+  const raw = String(name || '').trim()
+  if (!raw) return ''
+  const stripped = raw.startsWith(version) ? raw.slice(version.length) : raw
+  return stripped.replace(/^[\s·•\-—:|]+/, '').trim()
+}
+
+const RELEASE_SYNC_LIMIT = 10
+
+async function syncReleasesForProject(env: any, project: { id: number; repo_url: string }) {
+  const m = /github\.com\/([^/]+)\/([^/?#]+)/i.exec(project.repo_url || '')
+  if (!m) return { inserted: 0, skipped: 0 }
+  const full = `${m[1]}/${m[2].replace(/\.git$/, '')}`
+  const releases = await gh(env, `/repos/${full}/releases?per_page=100`)
+  if (!Array.isArray(releases)) return { inserted: 0, skipped: 0 }
+
+  // 只取最近的正式版（跳过 draft / prerelease），最多 10 条，避免更新日志被 nightly / beta 刷屏
+  const stable = releases
+    .filter((rel: any) => rel && !rel.draft && !rel.prerelease)
+    .slice(0, RELEASE_SYNC_LIMIT)
+  let inserted = 0
+  let skipped = 0
+  for (const rel of stable) {
+    const version = String(rel.tag_name || '').trim()
+    if (!version) continue
+    const exists = await dbFirst<any>(env, 'SELECT id FROM changelogs WHERE project_id = ? AND version = ?', [project.id, version])
+    if (exists) {
+      skipped++
+      continue
+    }
+    const title = cleanReleaseTitle(rel.name, version) || String(rel.name || '').trim() || `发布 ${version}`
+    const content = String(rel.body || '').trim()
+    const releasedAt =
+      String(rel.published_at || rel.created_at || '').slice(0, 10) || new Date().toISOString().slice(0, 10)
+    await dbRun(
+      env,
+      'INSERT INTO changelogs (project_id, version, title, content, released_at) VALUES (?, ?, ?, ?, ?)',
+      [project.id, version, title, content, releasedAt],
+    )
+    inserted++
+  }
+  await dbRun(env, "UPDATE projects SET last_synced_at = datetime('now') WHERE id = ?", [project.id])
+  return { inserted, skipped }
+}
+
+/** 把 GitHub Releases 同步为项目的更新日志（可指定一个项目，也可全部） */
+github.post('/sync-releases', async (c) => {
+  const body = await c.req.json<any>().catch(() => ({}))
+  const projectId = Number(body.project_id || 0)
+  const projects = projectId
+    ? await dbAll<any>(c.env, 'SELECT id, slug, repo_url FROM projects WHERE id = ?', [projectId])
+    : await dbAll<any>(c.env, "SELECT id, slug, repo_url FROM projects WHERE repo_url LIKE '%github.com/%'")
+
+  let inserted = 0
+  let skipped = 0
+  let failed = 0
+  const details: any[] = []
+  for (const p of projects) {
+    try {
+      const r = await syncReleasesForProject(c.env, p)
+      inserted += r.inserted
+      skipped += r.skipped
+      details.push({ slug: p.slug, ...r })
+    } catch (e: any) {
+      failed++
+      details.push({ slug: p.slug, error: e?.message || '同步失败' })
+    }
+  }
+  const user = c.get('user') as any
+  await audit(c.env, user?.name || 'admin', 'project.syncReleases', 'project', projectId || 'all', {
+    inserted,
+    skipped,
+    failed,
+  })
+  return c.json({ code: 0, data: { projects: projects.length, inserted, skipped, failed, details } })
 })
 
 export default github
