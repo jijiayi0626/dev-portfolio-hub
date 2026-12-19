@@ -42,8 +42,12 @@ feed.get('/rss.xml', async (c) => {
   const items: string[] = []
   for (const l of logs) {
     const link = `${base}/project/${l.slug}#changelog`
+    const itemTitle =
+      l.title && l.version && !String(l.title).includes(l.version)
+        ? `${l.name} ${l.version} · ${l.title}`
+        : `${l.name} ${l.version || l.title || '发布更新'}`
     items.push(`    <item>
-      <title>${esc(`${l.name} ${l.version ? l.version + ' · ' : ''}${l.title || '发布更新'}`)}</title>
+      <title>${esc(itemTitle)}</title>
       <link>${esc(link)}</link>
       <guid isPermaLink="false">${esc(`${base}/changelog/${l.slug}/${encodeURIComponent(l.version || String(l.released_at))}`)}</guid>
       <pubDate>${rfc822(l.released_at)}</pubDate>
