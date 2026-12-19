@@ -216,7 +216,7 @@ const aiReady = computed(() => cfg.value.apiKeySet || !!cfg.value.apiKey)
           <button class="btn btn-primary btn-sm" :disabled="genBusy" @click="runGenerate">
             <Sparkles :size="13" /> {{ genBusy ? '生成中…' : '开始生成' }}
           </button>
-          <div v-if="genResult" class="mt-4 rounded-[6px] border border-[var(--border)] bg-[var(--surface-2)] p-3.5">
+          <div v-if="genResult" class="mt-4 rounded-[8px] border border-[var(--border)] bg-[var(--surface-2)] p-3.5">
             <div class="mb-1.5 text-[11px] text-[var(--muted)]">结果</div>
             <p class="whitespace-pre-wrap text-[13px] leading-relaxed">{{ genResult }}</p>
             <div v-if="genUsage" class="mono mt-2 text-[11px] text-[var(--muted)]">tokens: {{ genUsage.total_tokens }}</div>
@@ -232,19 +232,19 @@ const aiReady = computed(() => cfg.value.apiKeySet || !!cfg.value.apiKey)
             <h2 class="text-[13px] font-semibold">用自然语言查项目</h2>
             <button v-if="messages.length" class="ml-auto text-[12px] text-[var(--muted)] hover:text-[var(--text)]" @click="resetChat">清空</button>
           </div>
-          <div class="mb-3 flex h-[300px] flex-col gap-2.5 overflow-auto rounded-[6px] border border-[var(--border)] bg-[var(--surface-2)] p-3">
+          <div class="mb-3 flex h-[300px] flex-col gap-2.5 overflow-auto rounded-[8px] border border-[var(--border)] bg-[var(--surface-2)] p-3">
             <div v-if="!messages.length" class="m-auto max-w-[260px] text-center text-[12px] leading-relaxed text-[var(--muted)]">
               试试问：「我有哪些私有项目？」<br />「最近更新过哪些项目？」
             </div>
             <div
               v-for="(m, i) in messages"
               :key="i"
-              class="max-w-[85%] rounded-[6px] px-3.5 py-2.5 text-[13px] leading-relaxed"
+              class="max-w-[85%] rounded-[8px] px-3.5 py-2.5 text-[13px] leading-relaxed"
               :class="m.role === 'user' ? 'self-end bg-[var(--accent)] text-[var(--accent-ink)]' : 'self-start border border-[var(--border)] bg-[var(--surface)]'"
             >
               <span class="whitespace-pre-wrap">{{ m.content }}</span>
             </div>
-            <div v-if="chatBusy" class="self-start rounded-[6px] border border-[var(--border)] bg-[var(--surface)] px-3.5 py-2.5 text-[12px] text-[var(--muted)]">思考中…</div>
+            <div v-if="chatBusy" class="self-start rounded-[8px] border border-[var(--border)] bg-[var(--surface)] px-3.5 py-2.5 text-[12px] text-[var(--muted)]">思考中…</div>
           </div>
           <div class="flex gap-2">
             <input v-model="chatInput" class="input" placeholder="问点什么…" @keydown.enter="sendChat" />
@@ -260,7 +260,7 @@ const aiReady = computed(() => cfg.value.apiKeySet || !!cfg.value.apiKey)
             <span class="ml-auto text-[11px] text-[var(--muted)]">{{ servers.length }} 个</span>
           </div>
 
-          <div class="mb-4 grid gap-2.5 rounded-[6px] border border-[var(--border)] bg-[var(--surface-2)] p-3.5 sm:grid-cols-2">
+          <div class="mb-4 grid gap-2.5 rounded-[8px] border border-[var(--border)] bg-[var(--surface-2)] p-3.5 sm:grid-cols-2">
             <div>
               <label class="label">名称</label>
               <input v-model="newServer.name" class="input" placeholder="例如：Filesystem MCP" />
@@ -283,7 +283,7 @@ const aiReady = computed(() => cfg.value.apiKeySet || !!cfg.value.apiKey)
           </div>
 
           <div class="space-y-3">
-            <div v-for="s in servers" :key="s.id" class="rounded-[6px] border border-[var(--border)] p-3.5">
+            <div v-for="s in servers" :key="s.id" class="rounded-[8px] border border-[var(--border)] p-3.5">
               <div class="flex flex-wrap items-start justify-between gap-2">
                 <div class="min-w-0">
                   <div class="text-[13px] font-medium">{{ s.name }}</div>
@@ -299,7 +299,7 @@ const aiReady = computed(() => cfg.value.apiKeySet || !!cfg.value.apiKey)
                 </div>
               </div>
 
-              <div v-if="mcpResults[s.id] && !mcpResults[s.id].loading" class="mt-3 rounded-[5px] border border-[var(--border)] bg-[var(--surface-2)] p-3">
+              <div v-if="mcpResults[s.id] && !mcpResults[s.id].loading" class="mt-3 rounded-[8px] border border-[var(--border)] bg-[var(--surface-2)] p-3">
                 <template v-if="mcpResults[s.id].ok">
                   <div class="flex items-center gap-1.5 text-[12px] text-[var(--ok)]">
                     <CheckCircle2 :size="13" /> 已连接 {{ mcpResults[s.id].data?.serverInfo?.name }}

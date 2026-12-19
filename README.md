@@ -16,11 +16,17 @@
 
 | 模块 | 说明 |
 | --- | --- |
-| **项目管理** | 项目 CRUD、置顶 / 排序、公开 / 私有切换；Markdown 编辑器（实时预览）；封面上传与多图画廊；更新日志增删；「AI 生成简介」 |
+| **概览** | 项目 / 更新日志 / 媒体 / 操作数统计，状态分布与技术栈 Top，最近项目、最近日志与审计 |
+| **项目管理** | 项目 CRUD、置顶 / 排序、公开 / 私有切换；**勾选后批量改可见性、状态、置顶或删除**；行内快捷置顶；Markdown 编辑器（实时预览）；封面上传与多图画廊；更新日志增删；「AI 生成简介」 |
+| **更新日志** | 跨项目时间线、按项目筛选、新增 / 删除日志、长内容折叠与 Markdown 展开、RSS 入口 |
+| **媒体库** | R2 图片网格、上传、复制链接、查看原图、删除；显示每张图被哪些项目引用 |
+| **操作日志** | 全量审计记录，按操作类型筛选、分页加载、详情查看 |
 | **GitHub 管理** | 我的仓库（单个 / 一键全部导入为项目）；**GitHub Releases 同步为更新日志**（单个项目或全部）；**我贡献过的外部项目**（年度贡献热力图、PR / Issue / Commit 构成、逐仓库贡献明细）；组织与成员 |
 | **Cloudflare 管理** | 账号概览与近 7 天 Workers 请求量；Workers / Pages / D1 / KV / R2 列表；域名与 DNS 记录（新增 / 删除） |
 | **MCP 与 AI** | OpenAI 兼容接口配置；生成简介 / 整理更新日志；基于项目数据的自然语言对话查询；外部 MCP Server 管理与连通性测试（Streamable HTTP） |
-| **站点设置** | 站点名称、标题、简介、社交链接、页脚；操作审计日志 |
+| **站点设置** | 外观（浅色 / 深色 / 跟随系统）、站点名称、标题、简介、社交链接、页脚 |
+
+后台支持 **⌘K / Ctrl+K 命令面板**：搜索页面、项目，直接执行新建项目、同步 Releases、切换主题、退出登录等操作。
 
 ### 私有项目
 
@@ -37,16 +43,17 @@
 | 部署 | **单一 Worker**：Workers Static Assets 托管 `dist/client`，`/api/*` 由 `run_worker_first` 强制进 Worker |
 | 工具链 | Vite 6 + pnpm + Wrangler 4 |
 | 字体 | Inter Variable + JetBrains Mono（@fontsource 自托管，不请求外部 CDN） |
-| 界面风格 | 编辑排版风格：暖中性底色、单一朱红强调色、微圆角、细线分隔；无渐变发光与胶囊堆叠 |
+| 界面风格 | 清爽高对比底色 + 浮层卡片 + 单一朱红强调色；克制圆角（6–12px）、细边框与轻阴影；无蓝紫渐变与塑料光泽 |
 
 ### 界面设计约定
 
 改界面时请遵守 `src/style.css` 里的设计令牌，不要引入新的渐变或大圆角：
 
-- **颜色**：只用 `--bg / --surface / --surface-2 / --border / --text / --muted / --accent`，强调色只有朱红 `--accent` 一个；亮色主题为纸张色。
-- **圆角**：卡片 4–6px，按钮 / 输入框 4px，标签 2px；不用 `rounded-full` 做容器。
-- **层次**：靠字号、字重、留白与 1px 细线建立，不靠卡片投影和彩色光晕。
+- **颜色**：只用 `--bg / --surface / --surface-2 / --border / --text / --muted / --accent`，强调色只有朱红 `--accent` 一个；亮色为干净浅灰底 + 纯白卡片，深色为近黑底 + 抬高卡片，保证清晰分层。
+- **圆角**：卡片 12px，内部区块 / 按钮 / 输入框 8px，标签 6px；不用 `rounded-full` 做容器。
+- **层次**：靠底色差、1px 细边框与轻阴影（`--shadow-sm / --shadow-md`）分层，不使用彩色渐变、发光或玻璃拟态。
 - **字体**：标题用 `.display`（紧字距），元信息用 `.mono` / `.eyebrow`，正文 13–15px / 行高 1.7–1.9。
+- **主题**：`data-theme="light|dark"` 写在 `<html>` 上；`localStorage.dph_theme` 存 `light | dark | system`，`index.html` 首屏脚本避免闪烁。
 - **动效**：只有 150–250ms 的边框、颜色、位移反馈；`prefers-reduced-motion` 下全部关闭。
 
 ## 架构
@@ -190,9 +197,11 @@ pnpm exec wrangler dev           # 打开 http://127.0.0.1:8787
 
 后台（均需登录）：
 
-- `GET/POST /api/admin/projects`、`GET/PUT/DELETE /api/admin/projects/:id`
-- `POST /api/admin/projects/:id/changelogs`、`DELETE /api/admin/changelogs/:id`
-- `POST /api/admin/upload`、`GET/PUT /api/admin/settings`、`GET /api/admin/audit`
+- `GET /api/admin/overview`
+- `GET/POST /api/admin/projects`、`GET/PUT/DELETE /api/admin/projects/:id`、`POST /api/admin/projects/batch`
+- `GET /api/admin/changelogs`、`POST /api/admin/projects/:id/changelogs`、`DELETE /api/admin/changelogs/:id`
+- `GET /api/admin/assets`、`DELETE /api/admin/assets/*`、`POST /api/admin/upload`
+- `GET/PUT /api/admin/settings`、`GET /api/admin/audit?limit=&offset=&action=`
 - `GET /api/admin/cf/{overview,workers,pages,d1,kv,r2,zones}`、`GET/POST /api/admin/cf/zones/:zoneId/dns`、`DELETE /api/admin/cf/zones/:zoneId/dns/:recordId`
 - `GET /api/admin/github/{overview,repos,contributions,orgs}`、`GET /api/admin/github/contributions/:owner/:repo/activity`、`POST /api/admin/github/import`
 - `GET/PUT /api/admin/ai/config`、`POST /api/admin/ai/{generate,chat}`、`GET/POST/DELETE /api/admin/ai/mcp/servers`、`POST /api/admin/ai/mcp/servers/:id/test`

@@ -26,10 +26,10 @@ onMounted(async () => {
 </script>
 
 <template>
-  <header class="sticky top-0 z-40 border-b border-[var(--border)] bg-[var(--bg)]">
+  <header class="sticky top-0 z-40 border-b border-[var(--border)] bg-[color-mix(in_srgb,var(--bg)_84%,transparent)] backdrop-blur-xl">
     <div class="mx-auto flex h-14 max-w-6xl items-center gap-3 px-4 sm:gap-6 sm:px-6">
       <RouterLink to="/" class="flex shrink-0 items-center gap-2.5" aria-label="首页">
-        <span class="block h-3 w-3 bg-[var(--accent)]" aria-hidden="true" />
+        <span class="block h-3 w-3 rounded-[4px] bg-[var(--accent)]" aria-hidden="true" />
         <span class="mono max-w-[82px] truncate text-[12px] font-medium uppercase tracking-[0.12em] sm:max-w-none">
           {{ site.settings.site_name || 'Dev Portfolio' }}
         </span>
@@ -63,7 +63,7 @@ onMounted(async () => {
         >
           <Github :size="15" />
         </a>
-        <button class="btn btn-ghost btn-sm" aria-label="切换主题" @click="toggleTheme">
+        <button class="btn btn-ghost btn-sm" :title="theme === 'dark' ? '切换到浅色' : '切换到深色'" aria-label="切换主题" @click="toggleTheme">
           <Sun v-if="theme === 'dark'" :size="15" />
           <Moon v-else :size="15" />
         </button>

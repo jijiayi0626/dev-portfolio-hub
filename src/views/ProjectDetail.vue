@@ -72,7 +72,7 @@ const statusColor = computed(() => {
       <div class="h-3 w-40 rounded-sm bg-[var(--surface-2)]" />
       <div class="mt-6 h-10 w-2/3 rounded-sm bg-[var(--surface-2)]" />
       <div class="mt-4 h-4 w-1/2 rounded-sm bg-[var(--surface-2)]" />
-      <div class="mt-10 aspect-[16/9] rounded-[4px] border border-[var(--border)] bg-[var(--surface-2)] opacity-50" />
+      <div class="mt-10 aspect-[16/9] rounded-[10px] border border-[var(--border)] bg-[var(--surface-2)] opacity-50" />
     </div>
 
     <!-- 错误态 -->
@@ -130,14 +130,14 @@ const statusColor = computed(() => {
         <div class="min-w-0 space-y-12">
           <!-- 图片区 -->
           <figure v-if="gallery.length">
-            <div class="overflow-hidden rounded-[4px] border border-[var(--border)] bg-[var(--surface-2)]">
+            <div class="overflow-hidden rounded-[10px] border border-[var(--border)] bg-[var(--surface-2)]">
               <img :src="gallery[activeImage]" :alt="project.name" class="block aspect-[16/9] h-full w-full object-cover" />
             </div>
             <div v-if="gallery.length > 1" class="mt-3 flex gap-2 overflow-x-auto pb-1">
               <button
                 v-for="(img, i) in gallery"
                 :key="img + i"
-                class="h-14 w-24 shrink-0 overflow-hidden rounded-[3px] border transition-colors"
+                class="h-14 w-24 shrink-0 overflow-hidden rounded-[8px] border transition-colors"
                 :class="i === activeImage ? 'border-[var(--accent)]' : 'border-[var(--border)] hover:border-[var(--border-strong)]'"
                 :aria-label="`查看第 ${i + 1} 张图`"
                 @click="activeImage = i"
@@ -148,7 +148,7 @@ const statusColor = computed(() => {
           </figure>
           <div
             v-else
-            class="flex aspect-[16/7] items-end justify-between rounded-[4px] border border-[var(--border)] p-6"
+            class="flex aspect-[16/7] items-end justify-between rounded-[10px] border border-[var(--border)] p-6"
             :style="{ background: backdrop }"
           >
             <span class="mono text-[11px] uppercase tracking-[0.14em] text-[var(--muted)]">No cover</span>

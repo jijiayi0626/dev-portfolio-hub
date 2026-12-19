@@ -53,3 +53,11 @@ export function compactNumber(n: number | undefined | null) {
 export function gradientFor(_seed: string) {
   return 'repeating-linear-gradient(135deg, var(--surface-2) 0 14px, color-mix(in srgb, var(--surface-2) 78%, var(--border)) 14px 15px)'
 }
+
+export function formatBytes(n?: number | null) {
+  const v = Number(n || 0)
+  if (v < 1024) return `${v} B`
+  if (v < 1024 * 1024) return `${(v / 1024).toFixed(1)} KB`
+  if (v < 1024 * 1024 * 1024) return `${(v / 1024 / 1024).toFixed(1)} MB`
+  return `${(v / 1024 / 1024 / 1024).toFixed(2)} GB`
+}

@@ -195,7 +195,7 @@ function clearFilters() {
       <!-- 列表 -->
       <div v-if="loading" class="grid gap-x-5 gap-y-9 sm:grid-cols-2 lg:grid-cols-3">
         <div v-for="i in 6" :key="i" class="animate-pulse">
-          <div class="aspect-[16/10] rounded-[4px] border border-[var(--border)] bg-[var(--surface-2)] opacity-60" />
+          <div class="aspect-[16/10] rounded-[10px] border border-[var(--border)] bg-[var(--surface-2)] opacity-60" />
           <div class="mt-4 h-3 w-1/2 rounded-sm bg-[var(--surface-2)]" />
           <div class="mt-2.5 h-3 w-3/4 rounded-sm bg-[var(--surface-2)]" />
         </div>

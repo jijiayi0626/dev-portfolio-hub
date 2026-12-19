@@ -1,9 +1,12 @@
 <script setup lang="ts">
 import { onMounted, ref } from 'vue'
-import { Save, Globe, History } from 'lucide-vue-next'
+import { Save, Globe, History, Sun, Moon, Monitor, Check, ArrowRight, Palette } from 'lucide-vue-next'
 import { api } from '../../lib/api'
 import { relativeTime } from '../../lib/format'
 import { toast, toastError } from '../../lib/toast'
+import { useTheme, type ThemeMode } from '../../lib/theme'
+
+const { mode: themeMode, setTheme } = useTheme()
 
 const form = ref({
   site_name: '',
@@ -19,10 +22,16 @@ const loading = ref(true)
 const saving = ref(false)
 const logs = ref<any[]>([])
 
+const themeOptions: { value: ThemeMode; label: string; desc: string; icon: any }[] = [
+  { value: 'light', label: '浅色', desc: '白色卡片与浅灰底', icon: Sun },
+  { value: 'dark', label: '深色', desc: '低光环境更舒适', icon: Moon },
+  { value: 'system', label: '跟随系统', desc: '随系统外观自动切换', icon: Monitor },
+]
+
 async function load() {
   loading.value = true
   try {
-    const [s, a] = await Promise.all([api('/api/admin/settings'), api('/api/admin/audit?limit=20')])
+    const [s, a] = await Promise.all([api('/api/admin/settings'), api('/api/admin/audit?limit=12')])
     for (const k of Object.keys(form.value) as (keyof typeof form.value)[]) {
       form.value[k] = s.settings[k] || ''
     }
@@ -52,75 +61,131 @@ async function save() {
   <div class="space-y-5">
     <div class="flex flex-wrap items-end justify-between gap-3">
       <div>
-        <h1 class="text-[20px] font-semibold tracking-tight">站点设置</h1>
-        <p class="mt-1 text-[13px] text-[var(--muted)]">修改前台展示的名称、简介与社交链接</p>
+        <h1 class="text-[22px] font-semibold tracking-tight">站点设置</h1>
+        <p class="mt-1 text-[13px] text-[var(--muted)]">修改前台展示的名称、简介、社交链接与后台外观</p>
       </div>
       <button class="btn btn-primary" :disabled="saving" @click="save"><Save :size="14" /> {{ saving ? '保存中…' : '保存设置' }}</button>
     </div>
 
     <div class="grid items-start gap-5 xl:grid-cols-[minmax(0,1fr)_340px]">
-      <div class="card p-5">
-        <div v-if="loading" class="py-10 text-center text-[13px] text-[var(--muted)]">加载中…</div>
-        <template v-else>
+      <div class="space-y-5">
+        <!-- 外观 -->
+        <div class="card p-5">
           <div class="mb-4 flex items-center gap-2">
-            <Globe :size="15" class="text-[var(--accent)]" />
-            <h2 class="text-[13px] font-semibold">前台内容</h2>
+            <Palette :size="15" class="text-[var(--accent)]" />
+            <h2 class="text-[13px] font-semibold">后台外观</h2>
           </div>
-          <div class="grid gap-4 sm:grid-cols-2">
-            <div class="field !mb-0">
-              <label class="label">站点名称</label>
-              <input v-model="form.site_name" class="input" />
-            </div>
-            <div class="field !mb-0">
-              <label class="label">头像地址（可选）</label>
-              <input v-model="form.site_avatar" class="input mono" placeholder="https://…" />
-            </div>
+          <div class="grid gap-3 sm:grid-cols-3">
+            <button
+              v-for="opt in themeOptions"
+              :key="opt.value"
+              class="card-sub relative flex flex-col items-start gap-2 p-3.5 text-left transition-all"
+              :class="themeMode === opt.value ? '!border-[var(--accent)] !bg-[var(--accent-soft)]' : 'hover:!border-[var(--border-strong)]'"
+              :aria-pressed="themeMode === opt.value"
+              @click="setTheme(opt.value)"
+            >
+              <span class="flex items-center gap-2 text-[13px] font-medium" :class="themeMode === opt.value ? 'text-[var(--accent)]' : ''">
+                <component :is="opt.icon" :size="15" /> {{ opt.label }}
+              </span>
+              <span class="text-[11.5px] text-[var(--muted)]">{{ opt.desc }}</span>
+              <span v-if="themeMode === opt.value" class="absolute right-3 top-3 text-[var(--accent)]"><Check :size="14" /></span>
+            </button>
           </div>
-          <div class="field mt-4">
-            <label class="label">首页大标题</label>
-            <input v-model="form.site_tagline" class="input" />
-          </div>
-          <div class="field">
-            <label class="label">个人 / 站点简介</label>
-            <textarea v-model="form.site_bio" class="textarea" />
-          </div>
+          <p class="mt-3 text-[11.5px] text-[var(--muted)]">主题保存在当前浏览器，并同样作用于前台页面。</p>
+        </div>
 
-          <div class="divider my-5" />
+        <div class="card p-5">
+          <div v-if="loading" class="py-10 text-center text-[13px] text-[var(--muted)]">加载中…</div>
+          <template v-else>
+            <div class="mb-4 flex items-center gap-2">
+              <Globe :size="15" class="text-[var(--accent)]" />
+              <h2 class="text-[13px] font-semibold">前台内容</h2>
+            </div>
+            <div class="grid gap-4 sm:grid-cols-2">
+              <div class="field !mb-0">
+                <label class="label">站点名称</label>
+                <input v-model="form.site_name" class="input" />
+              </div>
+              <div class="field !mb-0">
+                <label class="label">头像地址（可选）</label>
+                <input v-model="form.site_avatar" class="input mono" placeholder="https://…" />
+              </div>
+            </div>
+            <div class="field mt-4">
+              <label class="label">首页大标题</label>
+              <input v-model="form.site_tagline" class="input" />
+            </div>
+            <div class="field">
+              <label class="label">个人 / 站点简介</label>
+              <textarea v-model="form.site_bio" class="textarea" />
+            </div>
 
-          <h2 class="mb-4 text-[13px] font-semibold">社交链接</h2>
-          <div class="grid gap-4 sm:grid-cols-2">
-            <div class="field !mb-0">
-              <label class="label">GitHub</label>
-              <input v-model="form.social_github" class="input mono" placeholder="https://github.com/…" />
+            <div class="divider my-5" />
+
+            <h2 class="mb-4 text-[13px] font-semibold">社交链接</h2>
+            <div class="grid gap-4 sm:grid-cols-2">
+              <div class="field !mb-0">
+                <label class="label">GitHub</label>
+                <input v-model="form.social_github" class="input mono" placeholder="https://github.com/…" />
+              </div>
+              <div class="field !mb-0">
+                <label class="label">邮箱</label>
+                <input v-model="form.social_email" class="input mono" placeholder="you@example.com" />
+              </div>
+              <div class="field !mb-0">
+                <label class="label">X / Twitter（可选）</label>
+                <input v-model="form.social_x" class="input mono" placeholder="https://x.com/…" />
+              </div>
+              <div class="field !mb-0">
+                <label class="label">页脚文字</label>
+                <input v-model="form.site_footer" class="input" />
+              </div>
             </div>
-            <div class="field !mb-0">
-              <label class="label">邮箱</label>
-              <input v-model="form.social_email" class="input mono" placeholder="you@example.com" />
-            </div>
-            <div class="field !mb-0">
-              <label class="label">X / Twitter（可选）</label>
-              <input v-model="form.social_x" class="input mono" placeholder="https://x.com/…" />
-            </div>
-            <div class="field !mb-0">
-              <label class="label">页脚文字</label>
-              <input v-model="form.site_footer" class="input" />
-            </div>
-          </div>
-        </template>
+          </template>
+        </div>
       </div>
 
-      <div class="card overflow-hidden">
-        <div class="flex items-center gap-1.5 border-b border-[var(--border)] px-4 py-3">
-          <History :size="13" class="text-[var(--muted)]" />
-          <h2 class="text-[13px] font-semibold">操作审计</h2>
+      <div class="space-y-5">
+        <div class="card overflow-hidden">
+          <div class="flex items-center justify-between border-b border-[var(--border)] px-4 py-3">
+            <div class="flex items-center gap-1.5">
+              <History :size="13" class="text-[var(--muted)]" />
+              <h2 class="text-[13px] font-semibold">最近操作</h2>
+            </div>
+            <RouterLink to="/admin/logs" class="inline-flex items-center gap-1 text-[12px] text-[var(--accent)] hover:underline">
+              全部日志 <ArrowRight :size="12" />
+            </RouterLink>
+          </div>
+          <ul class="max-h-[300px] divide-y divide-[var(--border)] overflow-auto">
+            <li v-for="l in logs" :key="l.id" class="px-4 py-2.5">
+              <div class="mono text-[12px]">{{ l.action }} <span class="text-[var(--muted)]">#{{ l.target_id }}</span></div>
+              <div class="mt-0.5 truncate text-[11px] text-[var(--muted)]">{{ l.actor }} · {{ relativeTime(l.created_at) }}</div>
+            </li>
+            <li v-if="!logs.length" class="px-4 py-8 text-center text-[13px] text-[var(--muted)]">暂无记录</li>
+          </ul>
         </div>
-        <ul class="max-h-[520px] divide-y divide-[var(--border)] overflow-auto">
-          <li v-for="l in logs" :key="l.id" class="px-4 py-2.5">
-            <div class="mono text-[12px]">{{ l.action }} <span class="text-[var(--muted)]">#{{ l.target_id }}</span></div>
-            <div class="mt-0.5 truncate text-[11px] text-[var(--muted)]">{{ l.actor }} · {{ relativeTime(l.created_at) }}</div>
-          </li>
-          <li v-if="!logs.length" class="px-4 py-8 text-center text-[13px] text-[var(--muted)]">暂无记录</li>
-        </ul>
+
+        <div class="card p-5">
+          <h2 class="mb-3 text-[13px] font-semibold">运行环境</h2>
+          <dl class="space-y-2.5 text-[12px]">
+            <div class="flex items-center justify-between gap-3">
+              <dt class="text-[var(--muted)]">前端</dt>
+              <dd class="mono">Vue 3 + Vite</dd>
+            </div>
+            <div class="flex items-center justify-between gap-3">
+              <dt class="text-[var(--muted)]">后端</dt>
+              <dd class="mono">Hono on Workers</dd>
+            </div>
+            <div class="flex items-center justify-between gap-3">
+              <dt class="text-[var(--muted)]">存储</dt>
+              <dd class="mono">D1 · KV · R2</dd>
+            </div>
+            <div class="flex items-center justify-between gap-3">
+              <dt class="text-[var(--muted)]">登录方式</dt>
+              <dd class="text-[var(--text-2)]">密码 / IMU 通行证</dd>
+            </div>
+          </dl>
+        </div>
       </div>
     </div>
   </div>

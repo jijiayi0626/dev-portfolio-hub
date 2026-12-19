@@ -224,7 +224,7 @@ const ratePercent = computed(() => {
 
     <!-- 账号概览 -->
     <div v-if="overview" class="card flex flex-col gap-4 p-4 sm:flex-row sm:items-center">
-      <img :src="overview.user.avatar_url" class="h-12 w-12 rounded-[6px] border border-[var(--border)]" :alt="overview.user.login" />
+      <img :src="overview.user.avatar_url" class="h-12 w-12 rounded-[8px] border border-[var(--border)]" :alt="overview.user.login" />
       <div class="min-w-0 flex-1">
         <div class="flex flex-wrap items-center gap-2">
           <span class="text-[14px] font-semibold">{{ overview.user.name }}</span>
@@ -351,7 +351,7 @@ const ratePercent = computed(() => {
                 <div
                   v-for="d in week"
                   :key="d.date"
-                  class="h-[11px] w-[11px] rounded-[3px]"
+                  class="h-[11px] w-[11px] rounded-[8px]"
                   :style="{ background: heatColor(d.count) }"
                   :title="`${d.date} · ${d.count} 次贡献`"
                 />
@@ -362,7 +362,7 @@ const ratePercent = computed(() => {
             <span>近一年按日统计；GitHub 只保留有限的历史明细</span>
             <span class="flex items-center gap-1">
               少
-              <span v-for="c in [0, 1, 3, 6, 9]" :key="c" class="inline-block h-[10px] w-[10px] rounded-[3px]" :style="{ background: heatColor(c) }" />
+              <span v-for="c in [0, 1, 3, 6, 9]" :key="c" class="inline-block h-[10px] w-[10px] rounded-[8px]" :style="{ background: heatColor(c) }" />
               多
             </span>
           </div>
@@ -376,7 +376,7 @@ const ratePercent = computed(() => {
           </div>
           <div class="divide-y divide-[var(--border)]">
             <div v-for="r in contrib.externalRepos" :key="r.nameWithOwner" class="flex flex-col gap-2 px-4 py-3.5 sm:flex-row sm:items-center">
-              <img v-if="r.ownerAvatar" :src="r.ownerAvatar" class="h-8 w-8 shrink-0 rounded-[5px] border border-[var(--border)]" />
+              <img v-if="r.ownerAvatar" :src="r.ownerAvatar" class="h-8 w-8 shrink-0 rounded-[8px] border border-[var(--border)]" />
               <div class="min-w-0 flex-1">
                 <div class="flex flex-wrap items-center gap-2">
                   <a :href="r.url" target="_blank" class="mono text-[13px] font-medium hover:text-[var(--accent)]">{{ r.nameWithOwner }}</a>
@@ -421,7 +421,7 @@ const ratePercent = computed(() => {
       <div v-else-if="orgs.length" class="space-y-4">
         <div v-for="org in orgs" :key="org.login" class="card overflow-hidden">
           <div class="flex items-center gap-3 border-b border-[var(--border)] px-4 py-3.5">
-            <img :src="org.avatar_url" class="h-9 w-9 rounded-[5px] border border-[var(--border)]" />
+            <img :src="org.avatar_url" class="h-9 w-9 rounded-[8px] border border-[var(--border)]" />
             <div class="min-w-0 flex-1">
               <a :href="org.html_url" target="_blank" class="text-[14px] font-semibold hover:text-[var(--accent)]">{{ org.login }}</a>
               <p class="line-clamp-1 text-[12px] text-[var(--muted)]">{{ org.description || '（无描述）' }}</p>
@@ -434,9 +434,9 @@ const ratePercent = computed(() => {
               :key="m.login"
               :href="m.html_url"
               target="_blank"
-              class="flex items-center gap-2 rounded-[5px] border border-[var(--border)] bg-[var(--surface-2)] py-1 pl-1 pr-2.5 text-[12px] transition hover:border-[var(--border-strong)]"
+              class="flex items-center gap-2 rounded-[8px] border border-[var(--border)] bg-[var(--surface-2)] py-1 pl-1 pr-2.5 text-[12px] transition hover:border-[var(--border-strong)]"
             >
-              <img :src="m.avatar_url" class="h-6 w-6 rounded-[4px]" />
+              <img :src="m.avatar_url" class="h-6 w-6 rounded-[8px]" />
               {{ m.login }}
             </a>
           </div>
@@ -492,7 +492,7 @@ const ratePercent = computed(() => {
                     :key="it.number"
                     :href="it.url"
                     target="_blank"
-                    class="block rounded-[6px] border border-[var(--border)] px-3.5 py-2.5 transition hover:border-[var(--border-strong)]"
+                    class="block rounded-[8px] border border-[var(--border)] px-3.5 py-2.5 transition hover:border-[var(--border-strong)]"
                   >
                     <div class="flex items-start justify-between gap-3">
                       <span class="text-[13px] leading-snug">{{ it.title }}</span>

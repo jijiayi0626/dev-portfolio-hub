@@ -279,7 +279,7 @@ async function removeChangelog(log: any) {
         <div class="card p-5">
           <div class="mb-3 flex items-center justify-between">
             <h2 class="text-[13px] font-semibold">详细介绍（Markdown）</h2>
-            <div class="flex rounded-[5px] border border-[var(--border)] p-0.5">
+            <div class="flex rounded-[8px] border border-[var(--border)] p-0.5">
               <button class="btn btn-sm !border-transparent" :class="{ '!bg-[var(--surface-2)]': !previewMode }" @click="previewMode = false">编辑</button>
               <button class="btn btn-sm !border-transparent" :class="{ '!bg-[var(--surface-2)]': previewMode }" @click="previewMode = true">预览</button>
             </div>
@@ -290,7 +290,7 @@ async function removeChangelog(log: any) {
             class="textarea mono !min-h-[320px] !text-[13px]"
             placeholder="## 项目简介&#10;&#10;支持标题、列表、代码块、链接……"
           />
-          <div v-else class="min-h-[320px] rounded-[6px] border border-[var(--border)] p-5">
+          <div v-else class="min-h-[320px] rounded-[8px] border border-[var(--border)] p-5">
             <div class="prose-hub" v-html="renderMarkdown(form.description)" />
             <p v-if="!form.description" class="text-[13px] text-[var(--muted)]">还没有内容</p>
           </div>
@@ -301,7 +301,7 @@ async function removeChangelog(log: any) {
           <h2 class="mb-4 text-[13px] font-semibold">封面与截图</h2>
 
           <label class="label">封面图</label>
-          <div class="relative flex aspect-[16/7] items-center justify-center overflow-hidden rounded-[6px] border border-dashed border-[var(--border-strong)] bg-[var(--surface-2)]">
+          <div class="relative flex aspect-[16/7] items-center justify-center overflow-hidden rounded-[8px] border border-dashed border-[var(--border-strong)] bg-[var(--surface-2)]">
             <img v-if="form.cover_image" :src="form.cover_image" class="h-full w-full object-cover" />
             <div v-else class="flex flex-col items-center gap-2 text-[12px] text-[var(--muted)]">
               <ImageIcon :size="22" />
@@ -324,9 +324,9 @@ async function removeChangelog(log: any) {
             </label>
           </div>
           <div v-if="form.gallery.length" class="mt-3 grid grid-cols-2 gap-2.5 sm:grid-cols-4">
-            <div v-for="(img, i) in form.gallery" :key="img + i" class="group relative aspect-[4/3] overflow-hidden rounded-[5px] border border-[var(--border)]">
+            <div v-for="(img, i) in form.gallery" :key="img + i" class="group relative aspect-[4/3] overflow-hidden rounded-[8px] border border-[var(--border)]">
               <img :src="img" class="h-full w-full object-cover" />
-              <button class="absolute right-1.5 top-1.5 rounded-[4px] bg-black/60 p-1 text-white opacity-0 transition group-hover:opacity-100" @click="removeGallery(i)">
+              <button class="absolute right-1.5 top-1.5 rounded-[8px] bg-black/60 p-1 text-white opacity-0 transition group-hover:opacity-100" @click="removeGallery(i)">
                 <X :size="12" />
               </button>
             </div>
@@ -349,7 +349,7 @@ async function removeChangelog(log: any) {
               {{ syncingReleases ? '同步中…' : '从 GitHub 同步 Release' }}
             </button>
           </div>
-          <div class="mb-4 grid gap-3 rounded-[6px] border border-[var(--border)] bg-[var(--surface-2)] p-3.5 sm:grid-cols-3">
+          <div class="mb-4 grid gap-3 rounded-[8px] border border-[var(--border)] bg-[var(--surface-2)] p-3.5 sm:grid-cols-3">
             <div>
               <label class="label">版本号</label>
               <input v-model="newLog.version" class="input mono" placeholder="v1.0.0" />
@@ -372,10 +372,10 @@ async function removeChangelog(log: any) {
           </div>
 
           <ul class="space-y-2.5">
-            <li v-for="log in changelogs" :key="log.id" class="flex items-start justify-between gap-3 rounded-[6px] border border-[var(--border)] px-3.5 py-3">
+            <li v-for="log in changelogs" :key="log.id" class="flex items-start justify-between gap-3 rounded-[8px] border border-[var(--border)] px-3.5 py-3">
               <div class="min-w-0">
                 <div class="flex flex-wrap items-center gap-2">
-                  <span v-if="log.version" class="mono rounded-[4px] border border-[var(--border)] bg-[var(--surface-2)] px-1.5 py-0.5 text-[11px] text-[var(--accent)]">{{ log.version }}</span>
+                  <span v-if="log.version" class="mono rounded-[8px] border border-[var(--border)] bg-[var(--surface-2)] px-1.5 py-0.5 text-[11px] text-[var(--accent)]">{{ log.version }}</span>
                   <span class="text-[13px] font-medium">{{ log.title }}</span>
                   <span class="text-[11px] text-[var(--muted)]">{{ formatDate(log.released_at) }}</span>
                 </div>
@@ -415,7 +415,7 @@ async function removeChangelog(log: any) {
               <input v-model.number="form.stars" type="number" class="input" />
             </div>
           </div>
-          <label class="flex cursor-pointer items-center justify-between rounded-[6px] border border-[var(--border)] px-3 py-2.5 text-[13px]">
+          <label class="flex cursor-pointer items-center justify-between rounded-[8px] border border-[var(--border)] px-3 py-2.5 text-[13px]">
             <span>置顶到前台首页</span>
             <input v-model="form.pinned" type="checkbox" class="h-4 w-4 accent-[var(--accent)]" />
           </label>

@@ -264,8 +264,183 @@ admin.put('/settings', async (c) => {
 
 admin.get('/audit', async (c) => {
   const limit = Math.min(Number(c.req.query('limit') || 50), 200)
-  const rows = await dbAll<any>(c.env, 'SELECT * FROM audit_logs ORDER BY id DESC LIMIT ?', [limit])
-  return c.json({ code: 0, data: { list: rows } })
+  const offset = Math.max(Number(c.req.query('offset') || 0), 0)
+  const action = c.req.query('action') || ''
+  const where = action ? 'WHERE action = ?' : ''
+  const list = await dbAll<any>(
+    c.env,
+    `SELECT * FROM audit_logs ${where} ORDER BY id DESC LIMIT ? OFFSET ?`,
+    action ? [action, limit, offset] : [limit, offset],
+  )
+  const totalRow = await dbFirst<{ n: number }>(c.env, `SELECT COUNT(*) AS n FROM audit_logs ${where}`, action ? [action] : [])
+  const actionRows = await dbAll<{ action: string; count: number }>(
+    c.env,
+    'SELECT action, COUNT(*) AS count FROM audit_logs GROUP BY action ORDER BY count DESC LIMIT 40',
+  )
+  return c.json({ code: 0, data: { list, total: totalRow?.n || 0, actions: actionRows } })
+})
+
+// ── 概览（后台首页一次拉取）──
+admin.get('/overview', async (c) => {
+  const rows = await dbAll<any>(
+    c.env,
+    `SELECT id, slug, name, status, visibility, pinned, tech_stack, stars, cover_image, updated_at
+     FROM projects ORDER BY pinned DESC, sort_order ASC, updated_at DESC`,
+  )
+  const parsed = rows.map((r) => ({ ...r, tech_stack: safeArr(r.tech_stack), pinned: !!r.pinned }))
+
+  const statusDist = STATUS_LIST.map((s) => ({ status: s, count: parsed.filter((p) => p.status === s).length }))
+  const techCount = new Map<string, number>()
+  parsed.forEach((p) => p.tech_stack.forEach((t: string) => techCount.set(t, (techCount.get(t) || 0) + 1)))
+  const topTech = Array.from(techCount.entries())
+    .map(([name, count]) => ({ name, count }))
+    .sort((a, b) => b.count - a.count)
+    .slice(0, 6)
+
+  const logCount = await dbFirst<{ n: number }>(c.env, 'SELECT COUNT(*) AS n FROM changelogs')
+  const auditCount = await dbFirst<{ n: number }>(c.env, 'SELECT COUNT(*) AS n FROM audit_logs')
+  const recentLogs = await dbAll<any>(
+    c.env,
+    `SELECT cl.id, cl.project_id, cl.version, cl.title, cl.content, cl.released_at,
+            p.name AS project_name, p.slug AS project_slug
+     FROM changelogs cl JOIN projects p ON p.id = cl.project_id
+     ORDER BY cl.released_at DESC, cl.id DESC LIMIT 5`,
+  )
+  const recentAudit = await dbAll<any>(c.env, 'SELECT * FROM audit_logs ORDER BY id DESC LIMIT 7')
+
+  let assetCount = 0
+  let assetBytes = 0
+  try {
+    const listed = await c.env.BUCKET.list({ limit: 1000 })
+    const objs = listed.objects || []
+    assetCount = objs.length
+    assetBytes = objs.reduce((sum: number, o: any) => sum + (o.size || 0), 0)
+  } catch {
+    /* R2 未绑定时不影响其它统计 */
+  }
+
+  return c.json({
+    code: 0,
+    data: {
+      stats: {
+        total: parsed.length,
+        public: parsed.filter((p) => p.visibility === 'public').length,
+        private: parsed.filter((p) => p.visibility === 'private').length,
+        pinned: parsed.filter((p) => p.pinned).length,
+        changelogs: logCount?.n || 0,
+        assets: assetCount,
+        assetBytes,
+        audit: auditCount?.n || 0,
+      },
+      statusDist,
+      topTech,
+      recentProjects: parsed.slice(0, 6),
+      recentLogs,
+      recentAudit,
+    },
+  })
+})
+
+// ── 全局更新日志 ──
+admin.get('/changelogs', async (c) => {
+  const projectId = Number(c.req.query('project_id') || 0)
+  const limit = Math.min(Number(c.req.query('limit') || 100), 300)
+  const where = projectId ? 'WHERE cl.project_id = ?' : ''
+  const list = await dbAll<any>(
+    c.env,
+    `SELECT cl.*, p.name AS project_name, p.slug AS project_slug, p.visibility AS project_visibility
+     FROM changelogs cl JOIN projects p ON p.id = cl.project_id
+     ${where} ORDER BY cl.released_at DESC, cl.id DESC LIMIT ?`,
+    projectId ? [projectId, limit] : [limit],
+  )
+  const totalRow = await dbFirst<{ n: number }>(
+    c.env,
+    `SELECT COUNT(*) AS n FROM changelogs cl ${projectId ? 'WHERE cl.project_id = ?' : ''}`,
+    projectId ? [projectId] : [],
+  )
+  return c.json({ code: 0, data: { list, total: totalRow?.n || 0 } })
+})
+
+// ── 项目批量操作 ──
+admin.post('/projects/batch', async (c) => {
+  const body = await c.req.json<any>().catch(() => ({}))
+  const ids = (Array.isArray(body.ids) ? body.ids : [])
+    .map(Number)
+    .filter((n: number) => Number.isInteger(n) && n > 0)
+    .slice(0, 100)
+  if (!ids.length) return c.json({ code: 400, message: '未选择项目' }, 400)
+  const action = String(body.action || '')
+  const ph = ids.map(() => '?').join(',')
+  const user = c.get('user') as any
+
+  if (action === 'visibility' && VISIBILITY_LIST.includes(body.value)) {
+    await dbRun(c.env, `UPDATE projects SET visibility = ?, updated_at = datetime('now') WHERE id IN (${ph})`, [
+      body.value,
+      ...ids,
+    ])
+    await audit(c.env, user?.name || 'admin', 'project.batch.visibility', 'project', ids.join(','), { value: body.value, count: ids.length })
+  } else if (action === 'status' && STATUS_LIST.includes(body.value)) {
+    await dbRun(c.env, `UPDATE projects SET status = ?, updated_at = datetime('now') WHERE id IN (${ph})`, [
+      body.value,
+      ...ids,
+    ])
+    await audit(c.env, user?.name || 'admin', 'project.batch.status', 'project', ids.join(','), { value: body.value, count: ids.length })
+  } else if (action === 'pin' || action === 'unpin') {
+    await dbRun(c.env, `UPDATE projects SET pinned = ?, updated_at = datetime('now') WHERE id IN (${ph})`, [
+      action === 'pin' ? 1 : 0,
+      ...ids,
+    ])
+    await audit(c.env, user?.name || 'admin', `project.batch.${action}`, 'project', ids.join(','), { count: ids.length })
+  } else if (action === 'delete') {
+    await dbRun(c.env, `DELETE FROM changelogs WHERE project_id IN (${ph})`, ids)
+    await dbRun(c.env, `DELETE FROM projects WHERE id IN (${ph})`, ids)
+    await audit(c.env, user?.name || 'admin', 'project.batch.delete', 'project', ids.join(','), { count: ids.length })
+  } else {
+    return c.json({ code: 400, message: '不支持的批量操作' }, 400)
+  }
+  return c.json({ code: 0, data: { affected: ids.length } })
+})
+
+// ── 媒体库（R2 资源管理）──
+admin.get('/assets', async (c) => {
+  const q = (c.req.query('q') || '').trim().toLowerCase()
+  const cursor = c.req.query('cursor') || undefined
+  const listed = await c.env.BUCKET.list({ limit: 100, cursor, include: ['httpMetadata'] })
+  const projects = await dbAll<any>(c.env, 'SELECT id, name, cover_image, gallery FROM projects')
+
+  let list = (listed.objects || []).map((o: any) => {
+    const needle = `/api/assets/${o.key}`
+    const refs = projects
+      .filter((p) => String(p.cover_image || '').includes(needle) || String(p.gallery || '').includes(needle))
+      .map((p) => ({ id: p.id, name: p.name }))
+    return {
+      key: o.key,
+      size: o.size || 0,
+      uploaded: o.uploaded || '',
+      contentType: o.httpMetadata?.contentType || '',
+      url: `/api/assets/${o.key}`,
+      refs,
+    }
+  })
+  if (q) {
+    list = list.filter((o: any) => o.key.toLowerCase().includes(q) || o.refs.some((r: any) => r.name.toLowerCase().includes(q)))
+  }
+  list.sort((a: any, b: any) => String(b.uploaded).localeCompare(String(a.uploaded)))
+  return c.json({
+    code: 0,
+    data: { list, cursor: listed.truncated ? listed.cursor : '', total: list.length },
+  })
+})
+
+admin.delete('/assets/*', async (c) => {
+  const key = decodeURIComponent(c.req.path.replace(/^\/api\/admin\/assets\//, '').replace(/^\/+/, ''))
+  if (!key || key.includes('..')) return c.json({ code: 400, message: '非法路径' }, 400)
+  const exists = await c.env.BUCKET.head(key)
+  if (!exists) return c.json({ code: 404, message: '文件不存在' }, 404)
+  await c.env.BUCKET.delete(key)
+  const user = c.get('user') as any
+  await audit(c.env, user?.name || 'admin', 'asset.delete', 'asset', key, null)
+  return c.json({ code: 0, data: true })
 })
 
 export default admin

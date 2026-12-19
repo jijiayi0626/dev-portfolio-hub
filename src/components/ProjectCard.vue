@@ -32,7 +32,7 @@ const statusColor = computed(() => {
     :style="{ '--i': Math.min(index ?? 0, 10) }"
   >
     <!-- 封面：直角 + 细线，不用发光阴影 -->
-    <div class="relative aspect-[16/10] overflow-hidden rounded-[4px] border border-[var(--border)] bg-[var(--surface-2)] transition-colors duration-200 group-hover:border-[var(--border-strong)]">
+    <div class="relative aspect-[16/10] overflow-hidden rounded-[10px] border border-[var(--border)] bg-[var(--surface-2)] transition-colors duration-200 group-hover:border-[var(--border-strong)]">
       <img
         v-if="cover"
         :src="cover"
@@ -51,12 +51,12 @@ const statusColor = computed(() => {
 
       <span
         v-if="project.pinned"
-        class="absolute left-0 top-0 bg-[var(--accent)] px-2 py-1 font-mono text-[10px] font-medium uppercase tracking-[0.1em] text-[var(--accent-ink)]"
+        class="absolute left-0 top-0 rounded-br-[8px] bg-[var(--accent)] px-2 py-1 font-mono text-[10px] font-medium uppercase tracking-[0.1em] text-[var(--accent-ink)]"
       >
         置顶
       </span>
 
-      <span class="absolute right-3 top-3 flex h-7 w-7 items-center justify-center rounded-[3px] border border-white/15 bg-black/45 text-white opacity-0 backdrop-blur-sm transition-opacity duration-200 group-hover:opacity-100 group-focus-visible:opacity-100">
+      <span class="absolute right-3 top-3 flex h-7 w-7 items-center justify-center rounded-[6px] border border-white/15 bg-black/45 text-white opacity-0 backdrop-blur-sm transition-opacity duration-200 group-hover:opacity-100 group-focus-visible:opacity-100">
         <ArrowUpRight :size="14" />
       </span>
     </div>

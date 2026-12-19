@@ -161,7 +161,7 @@ onMounted(() => loadOverview())
       <div v-if="!overview && loading" class="card p-10 text-center text-[13px] text-[var(--muted)]">加载中…</div>
       <template v-else-if="overview">
         <div class="card flex flex-wrap items-center gap-3 p-4">
-          <div class="flex h-10 w-10 items-center justify-center rounded-[6px] border border-[var(--border)] bg-[var(--surface-2)]">
+          <div class="flex h-10 w-10 items-center justify-center rounded-[8px] border border-[var(--border)] bg-[var(--surface-2)]">
             <Cloud :size="18" class="text-[var(--accent)]" />
           </div>
           <div class="min-w-0 flex-1">
