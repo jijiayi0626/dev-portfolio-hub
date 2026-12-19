@@ -47,49 +47,45 @@ async function submit() {
 </script>
 
 <template>
-  <div class="mx-auto flex max-w-md flex-col px-4 pt-16 sm:pt-24">
-    <div class="card p-7">
-      <div class="mb-6 flex items-center gap-3">
-        <div class="flex h-10 w-10 items-center justify-center rounded-xl border border-[var(--border)] bg-[var(--surface-2)]">
-          <ShieldCheck :size="18" class="text-[var(--accent)]" />
-        </div>
-        <div>
-          <h1 class="text-[17px] font-semibold">登录后台</h1>
-          <p class="text-[12px] text-[var(--muted)]">仅站长可访问，用于管理项目与资源</p>
-        </div>
-      </div>
-
-      <form @submit.prevent="submit">
-        <div class="field">
-          <label class="label" for="pw">管理密码</label>
-          <div class="relative">
-            <KeyRound :size="14" class="absolute left-3 top-1/2 -translate-y-1/2 text-[var(--muted)]" />
-            <input id="pw" v-model="password" type="password" class="input !pl-9" placeholder="输入 ADMIN_PASSWORD" autocomplete="current-password" />
-          </div>
-        </div>
-        <button type="submit" class="btn btn-primary w-full" :disabled="submitting">
-          {{ submitting ? '登录中…' : '登录' }}
-          <ArrowRight v-if="!submitting" :size="14" />
-        </button>
-      </form>
-
-      <template v-if="imuEnabled">
-        <div class="my-5 flex items-center gap-3 text-[11px] text-[var(--muted)]">
-          <span class="h-px flex-1 bg-[var(--border)]" /> 或 <span class="h-px flex-1 bg-[var(--border)]" />
-        </div>
-        <a href="/api/auth/imu/start" class="btn w-full">
-          <ShieldCheck :size="14" /> 使用 IMU 通行证登录
-        </a>
-      </template>
-
-      <div v-else class="mt-5 flex items-start gap-2 rounded-xl border border-[var(--border)] bg-[var(--surface-2)] px-3 py-2.5 text-[12px] leading-relaxed text-[var(--muted)]">
-        <AlertCircle :size="13" class="mt-0.5 shrink-0" />
-        <span>
-          IMU 通行证尚未配置（需要在 Worker 里设置 <code class="mono text-[var(--accent)]">IMU_CLIENT_ID / IMU_AUTH_URL / IMU_TOKEN_URL / IMU_USERINFO_URL</code>），当前使用密码登录。
-        </span>
-      </div>
+  <div class="mx-auto flex max-w-sm flex-col px-4 pt-16 sm:pt-24">
+    <div class="mono flex items-center justify-between border-b border-[var(--border)] pb-3 text-[11px] uppercase tracking-[0.16em] text-[var(--muted)]">
+      <span class="text-[var(--accent)]">Admin</span>
+      <span>仅站长可访问</span>
     </div>
 
-    <RouterLink to="/" class="mt-6 text-center text-[12px] text-[var(--muted)] hover:text-[var(--text)]">← 返回前台</RouterLink>
+    <h1 class="display mt-7 text-[30px]">登录后台</h1>
+    <p class="mt-2 text-[13px] leading-relaxed text-[var(--muted)]">用于管理项目、GitHub 与 Cloudflare 资源。</p>
+
+    <form class="mt-8" @submit.prevent="submit">
+      <div class="field">
+        <label class="label" for="pw">管理密码</label>
+        <div class="relative">
+          <KeyRound :size="14" class="absolute left-3 top-1/2 -translate-y-1/2 text-[var(--muted)]" />
+          <input id="pw" v-model="password" type="password" class="input !py-2.5 !pl-9" placeholder="输入 ADMIN_PASSWORD" autocomplete="current-password" />
+        </div>
+      </div>
+      <button type="submit" class="btn btn-primary w-full !py-2.5" :disabled="submitting">
+        {{ submitting ? '登录中…' : '登录' }}
+        <ArrowRight v-if="!submitting" :size="14" />
+      </button>
+    </form>
+
+    <template v-if="imuEnabled">
+      <div class="my-5 flex items-center gap-3 text-[11px] text-[var(--muted)]">
+        <span class="h-px flex-1 bg-[var(--border)]" /> 或 <span class="h-px flex-1 bg-[var(--border)]" />
+      </div>
+      <a href="/api/auth/imu/start" class="btn w-full !py-2.5">
+        <ShieldCheck :size="14" /> 使用 IMU 通行证登录
+      </a>
+    </template>
+
+    <div v-else class="mt-6 flex items-start gap-2 border border-[var(--border)] px-3 py-2.5 text-[12px] leading-relaxed text-[var(--muted)]">
+      <AlertCircle :size="13" class="mt-0.5 shrink-0" />
+      <span>
+        IMU 通行证尚未配置（需要在 Worker 里设置 <code class="mono text-[var(--accent)]">IMU_CLIENT_ID / IMU_AUTH_URL / IMU_TOKEN_URL / IMU_USERINFO_URL</code>），当前使用密码登录。
+      </span>
+    </div>
+
+    <RouterLink to="/" class="mono mt-8 text-center text-[11px] uppercase tracking-[0.1em] text-[var(--muted)] transition-colors hover:text-[var(--text)]">← 返回前台</RouterLink>
   </div>
 </template>

@@ -49,7 +49,7 @@ const userName = computed(() => auth.user?.name || 'admin')
     <!-- 侧边栏（桌面） -->
     <aside class="fixed inset-y-0 left-0 z-40 hidden w-[220px] flex-col border-r border-[var(--border)] bg-[color-mix(in_srgb,var(--surface)_92%,transparent)] backdrop-blur-xl lg:flex">
       <div class="flex h-14 items-center gap-2.5 border-b border-[var(--border)] px-4">
-        <span class="flex h-7 w-7 items-center justify-center rounded-lg border border-[var(--border)] bg-[var(--surface-2)]">
+        <span class="flex h-7 w-7 items-center justify-center rounded-[5px] border border-[var(--border)] bg-[var(--surface-2)]">
           <Terminal :size="14" class="text-[var(--accent)]" />
         </span>
         <span class="text-[13px] font-semibold">控制台</span>
@@ -59,7 +59,7 @@ const userName = computed(() => auth.user?.name || 'admin')
           v-for="item in nav"
           :key="item.to"
           :to="item.to"
-          class="flex items-center gap-2.5 rounded-lg px-2.5 py-2 text-[13px] transition"
+          class="flex items-center gap-2.5 rounded-[5px] px-2.5 py-2 text-[13px] transition"
           :class="active(item) ? 'bg-[color-mix(in_srgb,var(--accent)_14%,transparent)] text-[var(--accent)]' : 'text-[var(--text-2)] hover:bg-[var(--surface-2)] hover:text-[var(--text)]'"
         >
           <component :is="item.icon" :size="15" />
@@ -67,10 +67,10 @@ const userName = computed(() => auth.user?.name || 'admin')
         </RouterLink>
       </nav>
       <div class="space-y-1 border-t border-[var(--border)] p-3">
-        <a href="/" target="_blank" class="flex items-center gap-2.5 rounded-lg px-2.5 py-2 text-[13px] text-[var(--text-2)] hover:bg-[var(--surface-2)]">
+        <a href="/" target="_blank" class="flex items-center gap-2.5 rounded-[5px] px-2.5 py-2 text-[13px] text-[var(--text-2)] hover:bg-[var(--surface-2)]">
           <ExternalLink :size="15" /> 查看前台
         </a>
-        <button class="flex w-full items-center gap-2.5 rounded-lg px-2.5 py-2 text-[13px] text-[var(--text-2)] hover:bg-[var(--surface-2)]" @click="logout">
+        <button class="flex w-full items-center gap-2.5 rounded-[5px] px-2.5 py-2 text-[13px] text-[var(--text-2)] hover:bg-[var(--surface-2)]" @click="logout">
           <LogOut :size="15" /> 退出登录
         </button>
       </div>
@@ -90,7 +90,7 @@ const userName = computed(() => auth.user?.name || 'admin')
               v-for="item in nav"
               :key="item.to"
               :to="item.to"
-              class="flex items-center gap-2.5 rounded-lg px-2.5 py-2 text-[13px]"
+              class="flex items-center gap-2.5 rounded-[5px] px-2.5 py-2 text-[13px]"
               :class="active(item) ? 'bg-[color-mix(in_srgb,var(--accent)_14%,transparent)] text-[var(--accent)]' : 'text-[var(--text-2)]'"
               @click="drawer = false"
             >
@@ -98,7 +98,7 @@ const userName = computed(() => auth.user?.name || 'admin')
             </RouterLink>
           </nav>
           <div class="border-t border-[var(--border)] p-3">
-            <button class="flex w-full items-center gap-2.5 rounded-lg px-2.5 py-2 text-[13px] text-[var(--text-2)]" @click="logout">
+            <button class="flex w-full items-center gap-2.5 rounded-[5px] px-2.5 py-2 text-[13px] text-[var(--text-2)]" @click="logout">
               <LogOut :size="15" /> 退出登录
             </button>
           </div>

@@ -49,20 +49,7 @@ export function compactNumber(n: number | undefined | null) {
   return String(v)
 }
 
-/** 给没有封面的项目生成稳定的渐变底色 */
-export function gradientFor(seed: string) {
-  const palettes = [
-    ['#0f766e', '#0e7490'],
-    ['#4338ca', '#0e7490'],
-    ['#7c3aed', '#2563eb'],
-    ['#0e7490', '#0f766e'],
-    ['#b45309', '#9a3412'],
-    ['#1d4ed8', '#0f766e'],
-    ['#4d7c0f', '#0f766e'],
-    ['#831843', '#4c1d95'],
-  ]
-  let hash = 0
-  for (let i = 0; i < seed.length; i++) hash = (hash * 31 + seed.charCodeAt(i)) >>> 0
-  const [a, b] = palettes[hash % palettes.length]
-  return `linear-gradient(135deg, ${a}, ${b})`
+/** 给没有封面的项目一块稳定的中性底纹（不使用彩色渐变，保持编辑排版风） */
+export function gradientFor(_seed: string) {
+  return 'repeating-linear-gradient(135deg, var(--surface-2) 0 14px, color-mix(in srgb, var(--surface-2) 78%, var(--border)) 14px 15px)'
 }

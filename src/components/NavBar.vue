@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { onMounted } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
-import { Github, Moon, Sun, Terminal, LogIn, LayoutDashboard } from 'lucide-vue-next'
+import { Github, Moon, Sun, LogIn, LayoutDashboard } from 'lucide-vue-next'
 import { useSiteStore } from '../stores/site'
 import { useAuthStore } from '../stores/auth'
 import { useTheme } from '../lib/theme'
@@ -12,6 +12,13 @@ const route = useRoute()
 const router = useRouter()
 const { theme, toggleTheme } = useTheme()
 
+const links = [
+  { to: '/', label: '项目' },
+  { to: '/about', label: '关于' },
+]
+
+const isActive = (to: string) => (to === '/' ? route.path === '/' : route.path.startsWith(to))
+
 onMounted(async () => {
   await site.load()
   await auth.fetchMe()
@@ -19,57 +26,53 @@ onMounted(async () => {
 </script>
 
 <template>
-  <header class="sticky top-0 z-40 border-b border-[var(--border)] bg-[color-mix(in_srgb,var(--bg)_82%,transparent)] backdrop-blur-xl">
-    <div class="mx-auto flex h-14 max-w-6xl items-center gap-4 px-4 sm:px-6">
-      <RouterLink to="/" class="flex items-center gap-2.5 shrink-0">
-        <span class="flex h-7 w-7 items-center justify-center rounded-lg border border-[var(--border)] bg-[var(--surface-2)]">
-          <Terminal :size="14" class="text-[var(--accent)]" />
+  <header class="sticky top-0 z-40 border-b border-[var(--border)] bg-[var(--bg)]">
+    <div class="mx-auto flex h-14 max-w-6xl items-center gap-3 px-4 sm:gap-6 sm:px-6">
+      <RouterLink to="/" class="flex shrink-0 items-center gap-2.5" aria-label="首页">
+        <span class="block h-3 w-3 bg-[var(--accent)]" aria-hidden="true" />
+        <span class="mono max-w-[82px] truncate text-[12px] font-medium uppercase tracking-[0.12em] sm:max-w-none">
+          {{ site.settings.site_name || 'Dev Portfolio' }}
         </span>
-        <span class="text-[13px] font-semibold tracking-tight">{{ site.settings.site_name || 'Dev Portfolio' }}</span>
       </RouterLink>
 
-      <nav class="ml-2 hidden items-center gap-1 sm:flex">
+      <nav class="flex shrink-0 items-center gap-4 sm:ml-4 sm:gap-5">
         <RouterLink
-          to="/"
-          class="rounded-lg px-2.5 py-1.5 text-[13px] text-[var(--text-2)] transition hover:bg-[var(--surface-2)] hover:text-[var(--text)]"
-          :class="{ 'bg-[var(--surface-2)] !text-[var(--text)]': route.path === '/' }"
+          v-for="l in links"
+          :key="l.to"
+          :to="l.to"
+          class="relative py-1 text-[13px] transition-colors"
+          :class="isActive(l.to) ? 'text-[var(--text)]' : 'text-[var(--muted)] hover:text-[var(--text-2)]'"
         >
-          项目
-        </RouterLink>
-        <RouterLink
-          to="/about"
-          class="rounded-lg px-2.5 py-1.5 text-[13px] text-[var(--text-2)] transition hover:bg-[var(--surface-2)] hover:text-[var(--text)]"
-          :class="{ 'bg-[var(--surface-2)] !text-[var(--text)]': route.path === '/about' }"
-        >
-          关于
+          {{ l.label }}
+          <span
+            v-if="isActive(l.to)"
+            class="absolute -bottom-[1px] left-0 right-0 h-[2px] bg-[var(--accent)]"
+            aria-hidden="true"
+          />
         </RouterLink>
       </nav>
 
-      <div class="ml-auto flex items-center gap-1.5">
+      <div class="ml-auto flex shrink-0 items-center gap-0.5 sm:gap-1">
         <a
           v-if="site.settings.social_github"
           :href="site.settings.social_github"
           target="_blank"
           rel="noopener"
-          class="btn btn-ghost btn-sm !border-transparent"
+          class="btn btn-ghost btn-sm"
           aria-label="GitHub"
         >
           <Github :size="15" />
         </a>
-        <button class="btn btn-ghost btn-sm !border-transparent" aria-label="切换主题" @click="toggleTheme">
+        <button class="btn btn-ghost btn-sm" aria-label="切换主题" @click="toggleTheme">
           <Sun v-if="theme === 'dark'" :size="15" />
           <Moon v-else :size="15" />
         </button>
-        <button
-          v-if="auth.user"
-          class="btn btn-sm"
-          @click="router.push('/admin')"
-        >
-          <LayoutDashboard :size="14" />
+        <button v-if="auth.user" class="btn btn-sm !px-2 sm:ml-2 sm:!px-3" @click="router.push('/admin')">
+          <LayoutDashboard :size="13" />
           <span class="hidden sm:inline">后台</span>
         </button>
-        <button v-else class="btn btn-sm" @click="router.push('/login')">
-          <LogIn :size="14" />
+        <button v-else class="btn btn-sm !px-2 sm:ml-2 sm:!px-3" @click="router.push('/login')">
+          <LogIn :size="13" />
           <span class="hidden sm:inline">登录</span>
         </button>
       </div>

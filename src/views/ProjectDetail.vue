@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { computed, onMounted, ref, watch } from 'vue'
 import { useRoute } from 'vue-router'
-import { ArrowLeft, ExternalLink, Github, Star, Clock, Layers, History, ImageOff } from 'lucide-vue-next'
+import { ArrowLeft, ArrowUpRight, ExternalLink, Github, Star, ImageOff } from 'lucide-vue-next'
 import { api } from '../lib/api'
 import { renderMarkdown } from '../lib/markdown'
 import { formatDate, gradientFor, statusLabel } from '../lib/format'
@@ -42,23 +42,42 @@ const gallery = computed<string[]>(() => {
 })
 
 const bodyHtml = computed(() => renderMarkdown(project.value?.description || ''))
-const gradient = computed(() => gradientFor(project.value?.slug || 'x'))
+const backdrop = computed(() => gradientFor(project.value?.slug || 'x'))
 const initial = computed(() => (project.value?.name || '?').charAt(0).toUpperCase())
+const statusColor = computed(() => {
+  switch (project.value?.status) {
+    case 'active':
+      return 'var(--ok)'
+    case 'maintaining':
+      return 'var(--accent)'
+    case 'experiment':
+      return 'var(--warn)'
+    default:
+      return 'var(--muted)'
+  }
+})
 </script>
 
 <template>
   <div class="mx-auto max-w-6xl px-4 pt-8 sm:px-6">
-    <RouterLink to="/" class="inline-flex items-center gap-1.5 text-[13px] text-[var(--muted)] transition hover:text-[var(--text)]">
-      <ArrowLeft :size="14" /> 返回项目列表
+    <RouterLink
+      to="/"
+      class="mono inline-flex items-center gap-1.5 text-[11px] uppercase tracking-[0.12em] text-[var(--muted)] transition-colors hover:text-[var(--text)]"
+    >
+      <ArrowLeft :size="13" /> 返回项目索引
     </RouterLink>
 
-    <div v-if="loading" class="mt-8 grid gap-6 lg:grid-cols-[1fr_300px]">
-      <div class="card h-[420px] animate-pulse !bg-[var(--surface-2)] opacity-60" />
-      <div class="card h-[280px] animate-pulse !bg-[var(--surface-2)] opacity-60" />
+    <!-- 加载态 -->
+    <div v-if="loading" class="mt-8 animate-pulse">
+      <div class="h-3 w-40 rounded-sm bg-[var(--surface-2)]" />
+      <div class="mt-6 h-10 w-2/3 rounded-sm bg-[var(--surface-2)]" />
+      <div class="mt-4 h-4 w-1/2 rounded-sm bg-[var(--surface-2)]" />
+      <div class="mt-10 aspect-[16/9] rounded-[4px] border border-[var(--border)] bg-[var(--surface-2)] opacity-50" />
     </div>
 
-    <div v-else-if="error" class="card mt-8 flex flex-col items-center gap-3 px-6 py-20 text-center">
-      <ImageOff :size="28" class="text-[var(--border-strong)]" />
+    <!-- 错误态 -->
+    <div v-else-if="error" class="mt-8 flex flex-col items-center gap-3 border border-dashed border-[var(--border-strong)] px-6 py-20 text-center">
+      <ImageOff :size="26" class="text-[var(--border-strong)]" />
       <p class="text-[15px] font-medium">{{ error }}</p>
       <p class="text-[13px] text-[var(--muted)]">这个项目可能已下架，或者链接写错了。</p>
       <RouterLink to="/" class="btn mt-2">回到首页</RouterLink>
@@ -66,109 +85,154 @@ const initial = computed(() => (project.value?.name || '?').charAt(0).toUpperCas
 
     <template v-else-if="project">
       <!-- 头部 -->
-      <header class="mt-6 flex flex-col gap-5">
-        <div class="flex flex-wrap items-center gap-2">
-          <span class="pill" :class="`pill-${project.status}`"><span class="pill-dot" />{{ statusLabel(project.status) }}</span>
-          <span v-if="project.language" class="tag">{{ project.language }}</span>
-          <span v-if="project.stars" class="tag"><Star :size="11" /> {{ project.stars }}</span>
+      <header class="mt-8 border-b border-[var(--border)] pb-10">
+        <div class="mono flex flex-wrap items-center gap-x-4 gap-y-2 text-[11px] uppercase tracking-[0.12em] text-[var(--muted)]">
+          <span class="text-[var(--accent)]">Project</span>
+          <span class="inline-flex items-center gap-1.5">
+            <span class="h-1.5 w-1.5 rounded-full" :style="{ background: statusColor }" aria-hidden="true" />
+            {{ statusLabel(project.status) }}
+          </span>
+          <span v-if="project.language">{{ project.language }}</span>
+          <span v-if="project.stars" class="inline-flex items-center gap-1">
+            <Star :size="11" /> {{ project.stars }} stars
+          </span>
+          <span v-if="project.pinned" class="text-[var(--accent)]">置顶</span>
         </div>
-        <div>
-          <h1 class="text-[30px] font-semibold leading-tight tracking-tight sm:text-[38px]">{{ project.name }}</h1>
-          <p class="mt-3 max-w-3xl text-[15px] leading-relaxed text-[var(--text-2)]">{{ project.summary }}</p>
-        </div>
-        <div class="flex flex-wrap gap-2.5">
-          <a v-if="project.demo_url" :href="project.demo_url" target="_blank" rel="noopener" class="btn btn-primary">
-            <ExternalLink :size="14" /> 在线预览
+
+        <h1 class="display mt-5 max-w-4xl text-[36px] sm:text-[52px]">{{ project.name }}</h1>
+        <p class="mt-4 max-w-2xl text-[16px] leading-[1.85] text-[var(--text-2)]">{{ project.summary }}</p>
+
+        <div class="mt-7 flex flex-wrap items-center gap-2.5">
+          <a
+            v-if="project.demo_url"
+            :href="project.demo_url"
+            target="_blank"
+            rel="noopener"
+            class="btn btn-primary"
+          >
+            <ExternalLink :size="14" /> 在线访问
           </a>
           <a v-if="project.repo_url" :href="project.repo_url" target="_blank" rel="noopener" class="btn">
             <Github :size="14" /> 开源仓库
           </a>
+          <a
+            v-if="changelogs.length"
+            href="#changelog"
+            class="btn btn-ghost text-[var(--muted)] hover:text-[var(--text)]"
+          >
+            查看更新日志 <ArrowUpRight :size="13" />
+          </a>
         </div>
       </header>
 
-      <div class="mt-9 grid items-start gap-6 lg:grid-cols-[minmax(0,1fr)_300px]">
+      <div class="mt-10 grid items-start gap-10 lg:grid-cols-[minmax(0,1fr)_272px] lg:gap-12">
         <!-- 左栏 -->
-        <div class="min-w-0 space-y-6">
+        <div class="min-w-0 space-y-12">
           <!-- 图片区 -->
-          <div v-if="gallery.length" class="card overflow-hidden">
-            <div class="relative aspect-[16/9] overflow-hidden bg-[var(--surface-2)]">
-              <img :src="gallery[activeImage]" :alt="project.name" class="h-full w-full object-cover" />
+          <figure v-if="gallery.length">
+            <div class="overflow-hidden rounded-[4px] border border-[var(--border)] bg-[var(--surface-2)]">
+              <img :src="gallery[activeImage]" :alt="project.name" class="block aspect-[16/9] h-full w-full object-cover" />
             </div>
-            <div v-if="gallery.length > 1" class="flex gap-2 overflow-x-auto border-t border-[var(--border)] p-2.5">
+            <div v-if="gallery.length > 1" class="mt-3 flex gap-2 overflow-x-auto pb-1">
               <button
                 v-for="(img, i) in gallery"
                 :key="img + i"
-                class="h-14 w-24 shrink-0 overflow-hidden rounded-lg border transition"
-                :style="{ borderColor: i === activeImage ? 'var(--accent)' : 'var(--border)' }"
+                class="h-14 w-24 shrink-0 overflow-hidden rounded-[3px] border transition-colors"
+                :class="i === activeImage ? 'border-[var(--accent)]' : 'border-[var(--border)] hover:border-[var(--border-strong)]'"
+                :aria-label="`查看第 ${i + 1} 张图`"
                 @click="activeImage = i"
               >
-                <img :src="img" class="h-full w-full object-cover" />
+                <img :src="img" alt="" class="h-full w-full object-cover" />
               </button>
             </div>
-          </div>
-          <div v-else class="card flex aspect-[16/7] items-center justify-center overflow-hidden" :style="{ background: gradient }">
-            <span class="mono text-6xl font-bold text-white/80">{{ initial }}</span>
+          </figure>
+          <div
+            v-else
+            class="flex aspect-[16/7] items-end justify-between rounded-[4px] border border-[var(--border)] p-6"
+            :style="{ background: backdrop }"
+          >
+            <span class="mono text-[11px] uppercase tracking-[0.14em] text-[var(--muted)]">No cover</span>
+            <span class="mono text-[64px] font-semibold leading-none text-[var(--text)] opacity-25">{{ initial }}</span>
           </div>
 
           <!-- 正文 -->
-          <article class="card p-6 sm:p-7">
-            <h2 class="mb-4 flex items-center gap-2 text-[15px] font-semibold"><Layers :size="15" class="text-[var(--accent)]" /> 项目介绍</h2>
+          <section>
+            <div class="mb-6 flex items-baseline gap-3 border-b border-[var(--border)] pb-3">
+              <span class="mono text-[11px] text-[var(--accent)]">01</span>
+              <h2 class="text-[15px] font-semibold tracking-tight">项目介绍</h2>
+            </div>
             <div class="prose-hub" v-html="bodyHtml" />
             <div v-if="!project.description" class="text-[13px] text-[var(--muted)]">作者还没写详细描述。</div>
-          </article>
+          </section>
 
           <!-- 更新日志 -->
-          <article v-if="changelogs.length" id="changelog" class="card p-6 sm:p-7">
-            <h2 class="mb-5 flex items-center gap-2 text-[15px] font-semibold"><History :size="15" class="text-[var(--accent)]" /> 更新日志</h2>
-            <ol class="relative ml-1.5 space-y-6 border-l border-[var(--border)] pl-5">
+          <section v-if="changelogs.length" id="changelog" class="scroll-mt-24">
+            <div class="mb-7 flex items-baseline justify-between gap-3 border-b border-[var(--border)] pb-3">
+              <div class="flex items-baseline gap-3">
+                <span class="mono text-[11px] text-[var(--accent)]">02</span>
+                <h2 class="text-[15px] font-semibold tracking-tight">更新日志</h2>
+              </div>
+              <span class="mono text-[11px] uppercase tracking-[0.1em] text-[var(--muted)]">{{ changelogs.length }} 条</span>
+            </div>
+
+            <ol class="space-y-9 border-l border-[var(--border)] pl-6">
               <li v-for="log in changelogs" :key="log.id" class="relative">
-                <span class="absolute -left-[25px] top-1.5 h-2 w-2 rounded-full border-2" style="border-color: var(--accent); background: var(--bg)" />
-                <div class="flex flex-wrap items-center gap-2">
-                  <span v-if="log.version" class="mono rounded-md border border-[var(--border)] bg-[var(--surface-2)] px-1.5 py-0.5 text-[11px] text-[var(--accent)]">{{ log.version }}</span>
+                <span
+                  class="absolute -left-[28px] top-1.5 h-[9px] w-[9px] border-2"
+                  style="border-color: var(--accent); background: var(--bg); transform: rotate(45deg)"
+                  aria-hidden="true"
+                />
+                <div class="flex flex-wrap items-baseline gap-x-3 gap-y-1">
+                  <span v-if="log.version" class="mono text-[12px] font-medium text-[var(--accent)]">{{ log.version }}</span>
                   <span class="text-[14px] font-medium">{{ log.title }}</span>
-                  <span class="text-[12px] text-[var(--muted)]">{{ formatDate(log.released_at) }}</span>
+                  <span class="mono ml-auto text-[11px] text-[var(--muted)]">{{ formatDate(log.released_at) }}</span>
                 </div>
                 <div v-if="log.content" class="prose-hub mt-2 !text-[13.5px]" v-html="renderMarkdown(log.content)" />
               </li>
             </ol>
-          </article>
+          </section>
         </div>
 
-        <!-- 右栏 -->
-        <aside class="space-y-4 lg:sticky lg:top-20">
-          <div class="card p-5">
-            <h3 class="mb-4 text-[13px] font-semibold text-[var(--muted)]">项目信息</h3>
-            <dl class="space-y-3 text-[13px]">
-              <div class="flex items-center justify-between gap-3">
-                <dt class="text-[var(--muted)]">维护状态</dt>
-                <dd><span class="pill" :class="`pill-${project.status}`"><span class="pill-dot" />{{ statusLabel(project.status) }}</span></dd>
-              </div>
-              <div class="flex items-center justify-between gap-3">
-                <dt class="text-[var(--muted)]">最后更新</dt>
-                <dd class="mono text-[12px]">{{ formatDate(project.updated_at) }}</dd>
-              </div>
-              <div v-if="project.language" class="flex items-center justify-between gap-3">
-                <dt class="text-[var(--muted)]">主要语言</dt>
-                <dd>{{ project.language }}</dd>
-              </div>
-              <div v-if="project.stars" class="flex items-center justify-between gap-3">
-                <dt class="text-[var(--muted)]">GitHub Star</dt>
-                <dd class="inline-flex items-center gap-1"><Star :size="12" /> {{ project.stars }}</dd>
-              </div>
-            </dl>
-            <div v-if="project.tech_stack?.length" class="mt-5 border-t border-[var(--border)] pt-4">
-              <h3 class="mb-2.5 text-[13px] font-semibold text-[var(--muted)]">技术栈</h3>
-              <div class="flex flex-wrap gap-1.5">
-                <span v-for="t in project.tech_stack" :key="t" class="tag">{{ t }}</span>
-              </div>
+        <!-- 右栏：细线信息表，不用卡片堆叠 -->
+        <aside class="lg:sticky lg:top-20">
+          <h3 class="eyebrow border-b border-[var(--border-strong)] pb-2.5">项目信息</h3>
+          <dl class="text-[13px]">
+            <div class="flex items-center justify-between gap-3 border-b border-[var(--border)] py-2.5">
+              <dt class="text-[var(--muted)]">维护状态</dt>
+              <dd class="inline-flex items-center gap-1.5">
+                <span class="h-1.5 w-1.5 rounded-full" :style="{ background: statusColor }" aria-hidden="true" />
+                {{ statusLabel(project.status) }}
+              </dd>
+            </div>
+            <div class="flex items-center justify-between gap-3 border-b border-[var(--border)] py-2.5">
+              <dt class="text-[var(--muted)]">最后更新</dt>
+              <dd class="mono text-[12px]">{{ formatDate(project.updated_at) }}</dd>
+            </div>
+            <div v-if="project.language" class="flex items-center justify-between gap-3 border-b border-[var(--border)] py-2.5">
+              <dt class="text-[var(--muted)]">主要语言</dt>
+              <dd>{{ project.language }}</dd>
+            </div>
+            <div v-if="project.stars" class="flex items-center justify-between gap-3 border-b border-[var(--border)] py-2.5">
+              <dt class="text-[var(--muted)]">GitHub Star</dt>
+              <dd class="mono inline-flex items-center gap-1 text-[12px]"><Star :size="11" /> {{ project.stars }}</dd>
+            </div>
+          </dl>
+
+          <div v-if="project.tech_stack?.length" class="mt-7">
+            <h3 class="eyebrow border-b border-[var(--border-strong)] pb-2.5">技术栈</h3>
+            <div class="mt-3 flex flex-wrap gap-1.5">
+              <span v-for="t in project.tech_stack" :key="t" class="tag">{{ t }}</span>
             </div>
           </div>
 
-          <div v-if="changelogs.length" class="card p-5">
-            <h3 class="mb-3 flex items-center gap-1.5 text-[13px] font-semibold text-[var(--muted)]"><Clock :size="13" /> 最近更新</h3>
-            <a href="#changelog" class="block rounded-lg px-2 py-1.5 text-[13px] transition hover:bg-[var(--surface-2)]">
+          <div v-if="changelogs.length" class="mt-7">
+            <h3 class="eyebrow border-b border-[var(--border-strong)] pb-2.5">最近更新</h3>
+            <a href="#changelog" class="group mt-3 block">
               <span class="mono text-[11px] text-[var(--accent)]">{{ changelogs[0].version || '最新' }}</span>
-              <span class="ml-2">{{ changelogs[0].title }}</span>
+              <span class="mt-1 block text-[13px] leading-relaxed text-[var(--text-2)] transition-colors group-hover:text-[var(--text)]">
+                {{ changelogs[0].title }}
+              </span>
+              <span class="mono mt-1 block text-[11px] text-[var(--muted)]">{{ formatDate(changelogs[0].released_at) }}</span>
             </a>
           </div>
         </aside>

@@ -49,15 +49,15 @@ const cards = [
 
     <div class="grid gap-3 sm:grid-cols-3">
       <RouterLink to="/admin/github" class="card card-hover flex items-center gap-3 p-4">
-        <div class="flex h-9 w-9 items-center justify-center rounded-xl border border-[var(--border)] bg-[var(--surface-2)]"><Github :size="16" class="text-[var(--accent)]" /></div>
+        <div class="flex h-9 w-9 items-center justify-center rounded-[6px] border border-[var(--border)] bg-[var(--surface-2)]"><Github :size="16" class="text-[var(--accent)]" /></div>
         <div><div class="text-[13px] font-medium">GitHub 管理</div><div class="text-[12px] text-[var(--muted)]">仓库、贡献与成员</div></div>
       </RouterLink>
       <RouterLink to="/admin/cloudflare" class="card card-hover flex items-center gap-3 p-4">
-        <div class="flex h-9 w-9 items-center justify-center rounded-xl border border-[var(--border)] bg-[var(--surface-2)]"><Cloud :size="16" class="text-[var(--accent)]" /></div>
+        <div class="flex h-9 w-9 items-center justify-center rounded-[6px] border border-[var(--border)] bg-[var(--surface-2)]"><Cloud :size="16" class="text-[var(--accent)]" /></div>
         <div><div class="text-[13px] font-medium">Cloudflare</div><div class="text-[12px] text-[var(--muted)]">Workers、Pages、DNS</div></div>
       </RouterLink>
       <RouterLink to="/admin/ai" class="card card-hover flex items-center gap-3 p-4">
-        <div class="flex h-9 w-9 items-center justify-center rounded-xl border border-[var(--border)] bg-[var(--surface-2)]"><Sparkles :size="16" class="text-[var(--accent)]" /></div>
+        <div class="flex h-9 w-9 items-center justify-center rounded-[6px] border border-[var(--border)] bg-[var(--surface-2)]"><Sparkles :size="16" class="text-[var(--accent)]" /></div>
         <div><div class="text-[13px] font-medium">MCP 与 AI</div><div class="text-[12px] text-[var(--muted)]">模型配置与 MCP 服务</div></div>
       </RouterLink>
     </div>

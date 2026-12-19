@@ -36,6 +36,18 @@
 | 存储 | Cloudflare D1（SQLite） / R2 / KV |
 | 部署 | **单一 Worker**：Workers Static Assets 托管 `dist/client`，`/api/*` 由 `run_worker_first` 强制进 Worker |
 | 工具链 | Vite 6 + pnpm + Wrangler 4 |
+| 字体 | Inter Variable + JetBrains Mono（@fontsource 自托管，不请求外部 CDN） |
+| 界面风格 | 编辑排版风格：暖中性底色、单一朱红强调色、微圆角、细线分隔；无渐变发光与胶囊堆叠 |
+
+### 界面设计约定
+
+改界面时请遵守 `src/style.css` 里的设计令牌，不要引入新的渐变或大圆角：
+
+- **颜色**：只用 `--bg / --surface / --surface-2 / --border / --text / --muted / --accent`，强调色只有朱红 `--accent` 一个；亮色主题为纸张色。
+- **圆角**：卡片 4–6px，按钮 / 输入框 4px，标签 2px；不用 `rounded-full` 做容器。
+- **层次**：靠字号、字重、留白与 1px 细线建立，不靠卡片投影和彩色光晕。
+- **字体**：标题用 `.display`（紧字距），元信息用 `.mono` / `.eyebrow`，正文 13–15px / 行高 1.7–1.9。
+- **动效**：只有 150–250ms 的边框、颜色、位移反馈；`prefers-reduced-motion` 下全部关闭。
 
 ## 架构
 
