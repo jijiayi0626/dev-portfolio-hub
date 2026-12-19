@@ -22,6 +22,7 @@ import {
   Check,
   ChevronDown,
   Terminal,
+  ShieldCheck,
 } from 'lucide-vue-next'
 import { useAuthStore } from '../../stores/auth'
 import { useSiteStore } from '../../stores/site'
@@ -50,6 +51,7 @@ const navGroups = [
       { to: '/admin/projects', label: '项目管理', icon: FolderGit2 },
       { to: '/admin/changelogs', label: '更新日志', icon: History },
       { to: '/admin/assets', label: '媒体库', icon: ImageIcon },
+      { to: '/admin/health', label: '项目巡检', icon: ShieldCheck },
     ],
   },
   {

@@ -61,3 +61,29 @@ export function formatBytes(n?: number | null) {
   if (v < 1024 * 1024 * 1024) return `${(v / 1024 / 1024).toFixed(1)} MB`
   return `${(v / 1024 / 1024 / 1024).toFixed(2)} GB`
 }
+
+/** 项目分类（与 worker/lib/meta.ts 保持一致） */
+export const CATEGORY_OPTIONS = [
+  { value: 'app', label: '应用与工具' },
+  { value: 'infra', label: '云与基础设施' },
+  { value: 'media', label: '影音与内容' },
+  { value: 'ai', label: 'AI 与自动化' },
+  { value: 'site', label: '站点与博客' },
+  { value: 'lab', label: '实验与学习' },
+]
+
+export function categoryLabel(v?: string | null) {
+  return CATEGORY_OPTIONS.find((c) => c.value === v)?.label || ''
+}
+
+/** 填写了上游仓库地址即为 Fork 二开项目 */
+export function isForkProject(p: any) {
+  return !!String(p?.upstream_repo || '').trim()
+}
+
+/** 从上游仓库地址取 owner/repo */
+export function upstreamName(url?: string | null) {
+  const m = /github\.com\/([^/]+)\/([^/?#]+)/i.exec(String(url || ''))
+  if (!m) return String(url || '').replace(/^https?:\/\//, '')
+  return `${m[1]}/${m[2].replace(/\.git$/, '')}`
+}

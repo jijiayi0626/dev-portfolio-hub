@@ -4,6 +4,7 @@ import { useAuthStore } from './stores/auth'
 const routes: RouteRecordRaw[] = [
   { path: '/', name: 'home', component: () => import('./views/Home.vue') },
   { path: '/project/:slug', name: 'project', component: () => import('./views/ProjectDetail.vue') },
+  { path: '/updates', name: 'updates', component: () => import('./views/Updates.vue') },
   { path: '/about', name: 'about', component: () => import('./views/About.vue') },
   { path: '/login', name: 'login', component: () => import('./views/Login.vue') },
   {
@@ -17,6 +18,7 @@ const routes: RouteRecordRaw[] = [
       { path: 'projects/:id/edit', name: 'admin-project-edit', component: () => import('./views/admin/ProjectEdit.vue') },
       { path: 'changelogs', name: 'admin-changelogs', component: () => import('./views/admin/Changelogs.vue') },
       { path: 'assets', name: 'admin-assets', component: () => import('./views/admin/Assets.vue') },
+      { path: 'health', name: 'admin-health', component: () => import('./views/admin/Health.vue') },
       { path: 'logs', name: 'admin-logs', component: () => import('./views/admin/Logs.vue') },
       { path: 'github', name: 'admin-github', component: () => import('./views/admin/GithubManage.vue') },
       { path: 'cloudflare', name: 'admin-cf', component: () => import('./views/admin/CloudflareManage.vue') },

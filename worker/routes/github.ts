@@ -382,10 +382,11 @@ async function importRepoAsProject(
     if (!taken) break
     slug = `${baseSlug}-${n++}`
   }
+  const upstreamRepo = repo.fork && repo.parent?.html_url ? String(repo.parent.html_url) : ''
   const res = await dbRun(
     env,
-    `INSERT INTO projects (slug, name, summary, description, demo_url, repo_url, tech_stack, status, visibility, sort_order, stars, language, last_synced_at)
-     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, datetime('now'))`,
+    `INSERT INTO projects (slug, name, summary, description, demo_url, repo_url, tech_stack, status, visibility, sort_order, stars, language, upstream_repo, last_synced_at)
+     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, datetime('now'))`,
     [
       slug,
       repo.name,
@@ -399,6 +400,7 @@ async function importRepoAsProject(
       sortOrder,
       repo.stargazers_count || 0,
       repo.language || '',
+      upstreamRepo,
     ],
   )
   return { created: true, id: res.meta?.last_row_id as number, slug }

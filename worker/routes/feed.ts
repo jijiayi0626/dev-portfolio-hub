@@ -90,6 +90,7 @@ feed.get('/sitemap.xml', async (c) => {
   )
   const urls = [
     `<url><loc>${esc(base)}/</loc><changefreq>daily</changefreq><priority>1.0</priority></url>`,
+    `<url><loc>${esc(base)}/updates</loc><changefreq>daily</changefreq><priority>0.7</priority></url>`,
     `<url><loc>${esc(base)}/about</loc><changefreq>monthly</changefreq><priority>0.5</priority></url>`,
     ...projects.map((p) => {
       const lastmod = String(p.updated_at || '').slice(0, 10)

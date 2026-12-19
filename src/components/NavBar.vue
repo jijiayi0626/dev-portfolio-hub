@@ -14,6 +14,7 @@ const { theme, toggleTheme } = useTheme()
 
 const links = [
   { to: '/', label: '项目' },
+  { to: '/updates', label: '动态' },
   { to: '/about', label: '关于' },
 ]
 
@@ -30,12 +31,12 @@ onMounted(async () => {
     <div class="mx-auto flex h-14 max-w-6xl items-center gap-3 px-4 sm:gap-6 sm:px-6">
       <RouterLink to="/" class="flex shrink-0 items-center gap-2.5" aria-label="首页">
         <span class="block h-3 w-3 rounded-[4px] bg-[var(--accent)]" aria-hidden="true" />
-        <span class="mono max-w-[82px] truncate text-[12px] font-medium uppercase tracking-[0.12em] sm:max-w-none">
+        <span class="mono max-w-[72px] truncate text-[12px] font-medium uppercase tracking-[0.12em] sm:max-w-none">
           {{ site.settings.site_name || 'Dev Portfolio' }}
         </span>
       </RouterLink>
 
-      <nav class="flex shrink-0 items-center gap-4 sm:ml-4 sm:gap-5">
+      <nav class="flex shrink-0 items-center gap-3.5 sm:ml-4 sm:gap-5">
         <RouterLink
           v-for="l in links"
           :key="l.to"

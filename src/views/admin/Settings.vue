@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { onMounted, ref } from 'vue'
-import { Save, Globe, History, Sun, Moon, Monitor, Check, ArrowRight, Palette } from 'lucide-vue-next'
+import { Save, Globe, History, Sun, Moon, Monitor, Check, ArrowRight, Palette, Download } from 'lucide-vue-next'
 import { api } from '../../lib/api'
 import { relativeTime } from '../../lib/format'
 import { toast, toastError } from '../../lib/toast'
@@ -20,7 +20,32 @@ const form = ref({
 })
 const loading = ref(true)
 const saving = ref(false)
+const exporting = ref(false)
 const logs = ref<any[]>([])
+
+async function exportBackup() {
+  exporting.value = true
+  try {
+    const res = await fetch('/api/admin/export', { credentials: 'same-origin' })
+    if (!res.ok) throw new Error(`导出失败 (${res.status})`)
+    const blob = await res.blob()
+    const url = URL.createObjectURL(blob)
+    const a = document.createElement('a')
+    const now = new Date()
+    const stamp = `${now.getFullYear()}${String(now.getMonth() + 1).padStart(2, '0')}${String(now.getDate()).padStart(2, '0')}`
+    a.href = url
+    a.download = `dev-portfolio-backup-${stamp}.json`
+    document.body.appendChild(a)
+    a.click()
+    a.remove()
+    URL.revokeObjectURL(url)
+    toast('备份文件已开始下载', 'success')
+  } catch (e) {
+    toastError(e, '导出失败')
+  } finally {
+    exporting.value = false
+  }
+}
 
 const themeOptions: { value: ThemeMode; label: string; desc: string; icon: any }[] = [
   { value: 'light', label: '浅色', desc: '白色卡片与浅灰底', icon: Sun },
@@ -163,6 +188,16 @@ async function save() {
             </li>
             <li v-if="!logs.length" class="px-4 py-8 text-center text-[13px] text-[var(--muted)]">暂无记录</li>
           </ul>
+        </div>
+
+        <div class="card p-5">
+          <h2 class="mb-1.5 text-[13px] font-semibold">数据备份</h2>
+          <p class="text-[12px] leading-relaxed text-[var(--muted)]">
+            导出全部项目、更新日志与站点公开设置为 JSON 文件，方便本地留存或迁移；不包含 AI Key 等敏感配置。
+          </p>
+          <button class="btn mt-3 w-full" :disabled="exporting" @click="exportBackup">
+            <Download :size="13" /> {{ exporting ? '正在导出…' : '导出 JSON 备份' }}
+          </button>
         </div>
 
         <div class="card p-5">

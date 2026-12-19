@@ -1,30 +1,33 @@
 <script setup lang="ts">
 import { computed, onMounted, ref, watch } from 'vue'
 import { useRoute } from 'vue-router'
-import { ArrowLeft, ArrowUpRight, ExternalLink, Github, Star, ImageOff } from 'lucide-vue-next'
+import { ArrowLeft, ArrowUpRight, ExternalLink, Github, Star, ImageOff, GitFork } from 'lucide-vue-next'
 import { api } from '../lib/api'
 import { renderMarkdown } from '../lib/markdown'
-import { formatDate, gradientFor, statusLabel } from '../lib/format'
+import { categoryLabel, formatDate, gradientFor, statusLabel, upstreamName } from '../lib/format'
 
 const route = useRoute()
 const loading = ref(true)
 const error = ref('')
 const project = ref<any>(null)
 const changelogs = ref<any[]>([])
+const related = ref<any[]>([])
 const activeImage = ref(0)
 
 async function load() {
   loading.value = true
   error.value = ''
   try {
-    const data = await api<{ project: any; changelogs: any[] }>(`/api/public/projects/${route.params.slug}`)
+    const data = await api<{ project: any; changelogs: any[]; related?: any[] }>(`/api/public/projects/${route.params.slug}`)
     project.value = data.project
     changelogs.value = data.changelogs
+    related.value = data.related || []
     activeImage.value = 0
     document.title = data.project.name
   } catch (e: any) {
     error.value = e.message || '项目不存在'
     project.value = null
+    related.value = []
   } finally {
     loading.value = false
   }
@@ -44,6 +47,7 @@ const gallery = computed<string[]>(() => {
 const bodyHtml = computed(() => renderMarkdown(project.value?.description || ''))
 const backdrop = computed(() => gradientFor(project.value?.slug || 'x'))
 const initial = computed(() => (project.value?.name || '?').charAt(0).toUpperCase())
+const relatedNo = computed(() => (changelogs.value.length ? '03' : '02'))
 const statusColor = computed(() => {
   switch (project.value?.status) {
     case 'active':
@@ -97,10 +101,28 @@ const statusColor = computed(() => {
             <Star :size="11" /> {{ project.stars }} stars
           </span>
           <span v-if="project.pinned" class="text-[var(--accent)]">置顶</span>
+          <span v-if="project.upstream_repo" class="inline-flex items-center gap-1 text-[var(--text-2)]">
+            <GitFork :size="11" /> Fork 自 {{ upstreamName(project.upstream_repo) }}
+          </span>
         </div>
 
         <h1 class="display mt-5 max-w-4xl text-[36px] sm:text-[52px]">{{ project.name }}</h1>
         <p class="mt-4 max-w-2xl text-[16px] leading-[1.85] text-[var(--text-2)]">{{ project.summary }}</p>
+
+        <div
+          v-if="project.upstream_repo"
+          class="mt-5 inline-flex max-w-full flex-wrap items-center gap-x-2 gap-y-1 rounded-[8px] border border-[var(--border)] bg-[var(--surface)] px-3 py-2 text-[12.5px] text-[var(--text-2)]"
+        >
+          <GitFork :size="13" class="text-[var(--accent)]" />
+          <span>本项目 Fork 自</span>
+          <a
+            :href="project.upstream_repo"
+            target="_blank"
+            rel="noopener"
+            class="mono font-medium text-[var(--text)] underline-offset-4 hover:text-[var(--accent)] hover:underline"
+          >{{ upstreamName(project.upstream_repo) }}</a>
+          <span class="text-[var(--muted)]">，在其基础上二次开发</span>
+        </div>
 
         <div class="mt-7 flex flex-wrap items-center gap-2.5">
           <a
@@ -113,7 +135,10 @@ const statusColor = computed(() => {
             <ExternalLink :size="14" /> 在线访问
           </a>
           <a v-if="project.repo_url" :href="project.repo_url" target="_blank" rel="noopener" class="btn">
-            <Github :size="14" /> 开源仓库
+            <Github :size="14" /> {{ project.upstream_repo ? '我的 Fork' : '开源仓库' }}
+          </a>
+          <a v-if="project.upstream_repo" :href="project.upstream_repo" target="_blank" rel="noopener" class="btn">
+            <GitFork :size="14" /> 上游仓库
           </a>
           <a
             v-if="changelogs.length"
@@ -191,6 +216,44 @@ const statusColor = computed(() => {
               </li>
             </ol>
           </section>
+
+          <!-- 相关项目 -->
+          <section v-if="related.length">
+            <div class="mb-5 flex items-baseline gap-3 border-b border-[var(--border)] pb-3">
+              <span class="mono text-[11px] text-[var(--accent)]">{{ relatedNo }}</span>
+              <h2 class="text-[15px] font-semibold tracking-tight">相关项目</h2>
+              <span class="mono ml-auto text-[11px] text-[var(--muted)]">同分类或共享技术栈</span>
+            </div>
+            <div class="grid gap-4 sm:grid-cols-3">
+              <RouterLink
+                v-for="r in related"
+                :key="r.id"
+                :to="`/project/${r.slug}`"
+                class="card card-hover group overflow-hidden"
+              >
+                <div class="aspect-[16/9] overflow-hidden border-b border-[var(--border)] bg-[var(--surface-2)]">
+                  <img
+                    v-if="r.cover_image"
+                    :src="r.cover_image"
+                    :alt="r.name"
+                    loading="lazy"
+                    class="h-full w-full object-cover transition-transform duration-500 group-hover:scale-[1.03]"
+                  />
+                  <div v-else class="flex h-full items-end justify-between p-3" :style="{ background: gradientFor(r.slug) }">
+                    <span class="mono text-[10px] uppercase tracking-[0.12em] text-[var(--muted)]">No cover</span>
+                    <span class="mono text-[26px] font-semibold leading-none text-[var(--text)] opacity-25">{{ (r.name || '?').charAt(0).toUpperCase() }}</span>
+                  </div>
+                </div>
+                <div class="p-3">
+                  <div class="flex items-center gap-1.5">
+                    <span class="truncate text-[13px] font-semibold transition-colors group-hover:text-[var(--accent)]">{{ r.name }}</span>
+                    <span v-if="r.upstream_repo" class="tag shrink-0 !px-1.5 !py-0 !text-[9.5px]">Fork</span>
+                  </div>
+                  <p class="mt-1 line-clamp-2 text-[11.5px] leading-relaxed text-[var(--muted)]">{{ r.summary }}</p>
+                </div>
+              </RouterLink>
+            </div>
+          </section>
         </div>
 
         <!-- 右栏：细线信息表，不用卡片堆叠 -->
@@ -203,6 +266,17 @@ const statusColor = computed(() => {
                 <span class="h-1.5 w-1.5 rounded-full" :style="{ background: statusColor }" aria-hidden="true" />
                 {{ statusLabel(project.status) }}
               </dd>
+            </div>
+            <div class="flex items-center justify-between gap-3 border-b border-[var(--border)] py-2.5">
+              <dt class="text-[var(--muted)]">项目来源</dt>
+              <dd v-if="project.upstream_repo" class="inline-flex items-center gap-1 text-[var(--accent)]">
+                <GitFork :size="11" /> Fork 二开
+              </dd>
+              <dd v-else>原创</dd>
+            </div>
+            <div v-if="categoryLabel(project.category)" class="flex items-center justify-between gap-3 border-b border-[var(--border)] py-2.5">
+              <dt class="text-[var(--muted)]">分类</dt>
+              <dd>{{ categoryLabel(project.category) }}</dd>
             </div>
             <div class="flex items-center justify-between gap-3 border-b border-[var(--border)] py-2.5">
               <dt class="text-[var(--muted)]">最后更新</dt>

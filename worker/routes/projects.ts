@@ -1,6 +1,7 @@
 import { Hono } from 'hono'
 import type { AppEnv } from '../env'
 import { audit, dbAll, dbFirst, dbRun, getAllSettings, setSetting } from '../lib/db'
+import { CATEGORY_VALUES } from '../lib/meta'
 
 const admin = new Hono<AppEnv>()
 
@@ -103,8 +104,8 @@ admin.post('/projects', async (c) => {
   const res = await dbRun(
     c.env,
     `INSERT INTO projects
-      (slug, name, summary, description, cover_image, gallery, demo_url, repo_url, tech_stack, status, visibility, pinned, sort_order, stars, language)
-     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+      (slug, name, summary, description, cover_image, gallery, demo_url, repo_url, tech_stack, status, visibility, pinned, sort_order, stars, language, category, upstream_repo)
+     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
     [
       slug,
       name,
@@ -121,6 +122,8 @@ admin.post('/projects', async (c) => {
       Number(body.sort_order || 0),
       Number(body.stars || 0),
       String(body.language || ''),
+      CATEGORY_VALUES.includes(body.category) ? body.category : '',
+      String(body.upstream_repo || '').trim(),
     ],
   )
   const id = res.meta?.last_row_id
@@ -155,6 +158,10 @@ admin.put('/projects/:id', async (c) => {
   for (const col of ['summary', 'description', 'cover_image', 'demo_url', 'repo_url', 'language']) {
     if (body[col] !== undefined) push(col, String(body[col] ?? ''))
   }
+  if (body.category !== undefined) {
+    push('category', CATEGORY_VALUES.includes(body.category) ? body.category : '')
+  }
+  if (body.upstream_repo !== undefined) push('upstream_repo', String(body.upstream_repo ?? '').trim())
   if (body.gallery !== undefined) push('gallery', JSON.stringify(toArrayInput(body.gallery)))
   if (body.tech_stack !== undefined) push('tech_stack', JSON.stringify(toArrayInput(body.tech_stack)))
   if (body.status !== undefined && STATUS_LIST.includes(body.status)) push('status', body.status)
@@ -284,7 +291,7 @@ admin.get('/audit', async (c) => {
 admin.get('/overview', async (c) => {
   const rows = await dbAll<any>(
     c.env,
-    `SELECT id, slug, name, status, visibility, pinned, tech_stack, stars, cover_image, updated_at
+    `SELECT id, slug, name, status, visibility, pinned, tech_stack, stars, cover_image, updated_at, upstream_repo, category
      FROM projects ORDER BY pinned DESC, sort_order ASC, updated_at DESC`,
   )
   const parsed = rows.map((r) => ({ ...r, tech_stack: safeArr(r.tech_stack), pinned: !!r.pinned }))
@@ -331,6 +338,7 @@ admin.get('/overview', async (c) => {
         assets: assetCount,
         assetBytes,
         audit: auditCount?.n || 0,
+        fork: parsed.filter((p) => String(p.upstream_repo || '').trim()).length,
       },
       statusDist,
       topTech,
@@ -385,6 +393,13 @@ admin.post('/projects/batch', async (c) => {
       ...ids,
     ])
     await audit(c.env, user?.name || 'admin', 'project.batch.status', 'project', ids.join(','), { value: body.value, count: ids.length })
+  } else if (action === 'category') {
+    const value = CATEGORY_VALUES.includes(body.value) ? body.value : ''
+    await dbRun(c.env, `UPDATE projects SET category = ?, updated_at = datetime('now') WHERE id IN (${ph})`, [
+      value,
+      ...ids,
+    ])
+    await audit(c.env, user?.name || 'admin', 'project.batch.category', 'project', ids.join(','), { value, count: ids.length })
   } else if (action === 'pin' || action === 'unpin') {
     await dbRun(c.env, `UPDATE projects SET pinned = ?, updated_at = datetime('now') WHERE id IN (${ph})`, [
       action === 'pin' ? 1 : 0,

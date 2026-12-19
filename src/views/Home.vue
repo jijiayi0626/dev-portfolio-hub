@@ -1,10 +1,10 @@
 <script setup lang="ts">
 import { computed, onMounted, ref } from 'vue'
-import { Search, Star, FolderGit2, Github, ArrowUpRight, X } from 'lucide-vue-next'
+import { Search, Star, FolderGit2, Github, ArrowUpRight, X, GitFork } from 'lucide-vue-next'
 import { api } from '../lib/api'
 import { useSiteStore } from '../stores/site'
 import ProjectCard from '../components/ProjectCard.vue'
-import { STATUS_OPTIONS } from '../lib/format'
+import { CATEGORY_OPTIONS, STATUS_OPTIONS, isForkProject } from '../lib/format'
 
 const site = useSiteStore()
 const loading = ref(true)
@@ -12,6 +12,8 @@ const projects = ref<any[]>([])
 const q = ref('')
 const status = ref('')
 const tech = ref('')
+const category = ref('')
+const source = ref('')
 
 const year = new Date().getFullYear()
 
@@ -31,17 +33,28 @@ const allTechs = computed(() => {
   return Array.from(set).slice(0, 14)
 })
 
-/** 搜索 + 技术筛选后的集合（不带状态），用于计算各状态的数量 */
-const baseFiltered = computed(() => {
+const allCategories = computed(() =>
+  CATEGORY_OPTIONS.filter((c) => projects.value.some((p) => p.category === c.value)),
+)
+
+/** 搜索 + 技术 + 分类后的集合（不含状态与来源），用于计算各来源数量 */
+const preFiltered = computed(() => {
   const kw = q.value.trim().toLowerCase()
   return projects.value.filter((p) => {
     if (tech.value && !(p.tech_stack || []).includes(tech.value)) return false
+    if (category.value && p.category !== category.value) return false
     if (kw) {
       const hay = `${p.name} ${p.summary} ${p.excerpt || ''} ${(p.tech_stack || []).join(' ')}`.toLowerCase()
       if (!hay.includes(kw)) return false
     }
     return true
   })
+})
+
+/** 再叠加来源筛选（原创 / Fork），用于各状态的数量 */
+const baseFiltered = computed(() => {
+  if (!source.value) return preFiltered.value
+  return preFiltered.value.filter((p) => (source.value === 'fork' ? isForkProject(p) : !isForkProject(p)))
 })
 
 const filtered = computed(() => {
@@ -61,17 +74,33 @@ const statusTabs = computed(() => {
   return tabs
 })
 
-const stats = computed(() => ({
-  total: projects.value.length,
-  active: projects.value.filter((p) => p.status === 'active' || p.status === 'maintaining').length,
-  stars: projects.value.reduce((s, p) => s + (p.stars || 0), 0),
-}))
+const sourceOptions = computed(() => {
+  const total = preFiltered.value.length
+  const forks = preFiltered.value.filter(isForkProject).length
+  return [
+    { value: '', label: '全部', count: total },
+    { value: 'original', label: '原创', count: total - forks },
+    { value: 'fork', label: 'Fork 二开', count: forks },
+  ]
+})
 
-const hasFilter = computed(() => !!q.value || !!status.value || !!tech.value)
+const stats = computed(() => {
+  const fork = projects.value.filter(isForkProject).length
+  return {
+    total: projects.value.length,
+    original: projects.value.length - fork,
+    fork,
+    stars: projects.value.reduce((s, p) => s + (p.stars || 0), 0),
+  }
+})
+
+const hasFilter = computed(() => !!q.value || !!status.value || !!tech.value || !!category.value || !!source.value)
 function clearFilters() {
   q.value = ''
   status.value = ''
   tech.value = ''
+  category.value = ''
+  source.value = ''
 }
 </script>
 
@@ -116,19 +145,23 @@ function clearFilters() {
         </div>
       </div>
 
-      <!-- 数据行：编辑式账目，而不是三张卡片 -->
-      <dl class="mt-12 grid grid-cols-3 border-t border-[var(--border)]">
+      <!-- 数据行：编辑式账目，区分原创与 Fork 二开 -->
+      <dl class="mt-12 grid grid-cols-2 border-t border-[var(--border)] sm:grid-cols-4">
         <div class="py-5 pr-4 sm:pr-8">
           <dt class="eyebrow flex items-center gap-1.5"><FolderGit2 :size="11" /> 公开展示</dt>
-          <dd class="mono mt-2 text-[30px] font-medium leading-none tracking-tight sm:text-[38px]">{{ stats.total }}</dd>
+          <dd class="mono mt-2 text-[30px] font-medium leading-none tracking-tight sm:text-[36px]">{{ stats.total }}</dd>
         </div>
-        <div class="border-l border-[var(--border)] px-4 py-5 sm:px-8">
-          <dt class="eyebrow">正在维护</dt>
-          <dd class="mono mt-2 text-[30px] font-medium leading-none tracking-tight sm:text-[38px]">{{ stats.active }}</dd>
+        <div class="border-l border-[var(--border)] py-5 pl-4 pr-4 sm:pl-8">
+          <dt class="eyebrow">原创项目</dt>
+          <dd class="mono mt-2 text-[30px] font-medium leading-none tracking-tight sm:text-[36px]">{{ stats.original }}</dd>
         </div>
-        <div class="border-l border-[var(--border)] py-5 pl-4 sm:pl-8">
+        <div class="border-t border-[var(--border)] py-5 pr-4 sm:border-l sm:border-t-0 sm:pl-8">
+          <dt class="eyebrow flex items-center gap-1.5"><GitFork :size="11" /> Fork 二开</dt>
+          <dd class="mono mt-2 text-[30px] font-medium leading-none tracking-tight sm:text-[36px]">{{ stats.fork }}</dd>
+        </div>
+        <div class="border-l border-t border-[var(--border)] py-5 pl-4 sm:border-t-0 sm:pl-8">
           <dt class="eyebrow flex items-center gap-1.5"><Star :size="11" /> 累计 Star</dt>
-          <dd class="mono mt-2 text-[30px] font-medium leading-none tracking-tight sm:text-[38px]">{{ stats.stars }}</dd>
+          <dd class="mono mt-2 text-[30px] font-medium leading-none tracking-tight sm:text-[36px]">{{ stats.stars }}</dd>
         </div>
       </dl>
     </section>
@@ -190,6 +223,28 @@ function clearFilters() {
             <X :size="14" />
           </button>
         </div>
+      </div>
+
+      <!-- 第二行：分类 + 原创 / Fork 来源切换 -->
+      <div class="-mt-1 flex flex-wrap items-center gap-2.5 pb-5">
+        <select v-model="category" class="select !w-[140px] !py-1.5 !text-[12.5px]" aria-label="按分类筛选">
+          <option value="">全部分类</option>
+          <option v-for="c in allCategories" :key="c.value" :value="c.value">{{ c.label }}</option>
+        </select>
+        <div class="inline-flex items-center rounded-[8px] border border-[var(--border)] bg-[var(--surface)] p-0.5" role="group" aria-label="按来源筛选">
+          <button
+            v-for="opt in sourceOptions"
+            :key="opt.value || 'all'"
+            class="inline-flex items-center gap-1.5 rounded-[6px] px-2.5 py-1 text-[12.5px] transition-colors"
+            :class="source === opt.value ? 'bg-[var(--surface-2)] text-[var(--text)]' : 'text-[var(--muted)] hover:text-[var(--text-2)]'"
+            :aria-pressed="source === opt.value"
+            @click="source = opt.value"
+          >
+            {{ opt.label }}
+            <span class="mono text-[10px] opacity-70">{{ opt.count }}</span>
+          </button>
+        </div>
+        <p v-if="source === 'fork'" class="text-[12px] text-[var(--muted)]">Fork 项目指在原开源项目基础上二次开发，卡片与详情页会标注上游仓库。</p>
       </div>
 
       <!-- 列表 -->

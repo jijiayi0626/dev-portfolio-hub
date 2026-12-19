@@ -17,10 +17,28 @@ function compute(): 'light' | 'dark' {
   return mode.value
 }
 
+let switchingTimer = 0
+
+function withInstantSwitch(fn: () => void) {
+  if (typeof document === 'undefined') return fn()
+  const root = document.documentElement
+  root.classList.add('theme-switching')
+  fn()
+  // 保持到主题切换完成一次绘制后再恢复过渡
+  window.clearTimeout(switchingTimer)
+  switchingTimer = window.setTimeout(() => {
+    requestAnimationFrame(() => requestAnimationFrame(() => root.classList.remove('theme-switching')))
+  }, 32)
+}
+
 export function apply() {
-  resolved.value = compute()
-  document.documentElement.setAttribute('data-theme', resolved.value)
-  document.documentElement.style.colorScheme = resolved.value
+  const next = compute()
+  if (resolved.value === next && document.documentElement.getAttribute('data-theme') === next) return
+  withInstantSwitch(() => {
+    resolved.value = next
+    document.documentElement.setAttribute('data-theme', next)
+    document.documentElement.style.colorScheme = next
+  })
 }
 
 export function initTheme() {

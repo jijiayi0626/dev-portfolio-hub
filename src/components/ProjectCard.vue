@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { computed } from 'vue'
-import { ArrowUpRight, Star } from 'lucide-vue-next'
-import { gradientFor, statusLabel, relativeTime } from '../lib/format'
+import { ArrowUpRight, GitFork, Star } from 'lucide-vue-next'
+import { categoryLabel, gradientFor, isForkProject, relativeTime, statusLabel, upstreamName } from '../lib/format'
 
 const props = defineProps<{ project: any; index?: number }>()
 
@@ -65,9 +65,16 @@ const statusColor = computed(() => {
     <div class="flex flex-1 flex-col pt-3.5">
       <div class="flex items-baseline gap-2.5">
         <span class="mono text-[11px] text-[var(--accent)]">{{ num }}</span>
-        <h3 class="text-[15px] font-semibold tracking-tight text-[var(--text)] transition-colors group-hover:text-[var(--accent)]">
+        <h3 class="truncate text-[15px] font-semibold tracking-tight text-[var(--text)] transition-colors group-hover:text-[var(--accent)]">
           {{ project.name }}
         </h3>
+        <span
+          v-if="isForkProject(project)"
+          class="tag shrink-0 !gap-1 !px-1.5 !py-0 !text-[10px]"
+          :title="`Fork 自 ${upstreamName(project.upstream_repo)}，二次开发`"
+        >
+          <GitFork :size="9" /> Fork
+        </span>
       </div>
       <p class="mt-1.5 line-clamp-2 pl-[26px] text-[13px] leading-[1.7] text-[var(--muted)]">
         {{ project.summary || project.excerpt || '暂无简介' }}
@@ -83,6 +90,7 @@ const statusColor = computed(() => {
           <span class="h-1.5 w-1.5 rounded-full" :style="{ background: statusColor }" aria-hidden="true" />
           {{ statusLabel(project.status) }}
         </span>
+        <span v-if="categoryLabel(project.category)" class="hidden lg:inline">{{ categoryLabel(project.category) }}</span>
         <span class="ml-auto inline-flex items-center gap-1" :aria-label="`${project.stars ?? 0} stars`">
           <Star :size="11" /> {{ project.stars ?? 0 }}
         </span>

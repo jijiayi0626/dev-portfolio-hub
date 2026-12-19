@@ -16,7 +16,7 @@ import {
 } from 'lucide-vue-next'
 import { api, uploadImage } from '../../lib/api'
 import { renderMarkdown } from '../../lib/markdown'
-import { STATUS_OPTIONS, formatDate } from '../../lib/format'
+import { CATEGORY_OPTIONS, STATUS_OPTIONS, formatDate } from '../../lib/format'
 import { toast, toastError } from '../../lib/toast'
 
 const route = useRoute()
@@ -44,6 +44,8 @@ const form = ref({
   techInput: '',
   status: 'active',
   visibility: 'public',
+  category: '',
+  upstream_repo: '',
   pinned: false,
   sort_order: 0,
   stars: 0,
@@ -71,6 +73,8 @@ async function load() {
       techInput: (p.tech_stack || []).join(', '),
       status: p.status,
       visibility: p.visibility,
+      category: p.category || '',
+      upstream_repo: p.upstream_repo || '',
       pinned: !!p.pinned,
       sort_order: p.sort_order || 0,
       stars: p.stars || 0,
@@ -98,6 +102,8 @@ function payload() {
     tech_stack: form.value.techInput,
     status: form.value.status,
     visibility: form.value.visibility,
+    category: form.value.category,
+    upstream_repo: form.value.upstream_repo,
     pinned: form.value.pinned,
     sort_order: form.value.sort_order,
     stars: form.value.stars,
@@ -405,6 +411,13 @@ async function removeChangelog(log: any) {
               <option v-for="s in STATUS_OPTIONS" :key="s.value" :value="s.value">{{ s.label }}</option>
             </select>
           </div>
+          <div class="field">
+            <label class="label">项目分类</label>
+            <select v-model="form.category" class="select">
+              <option value="">未分类</option>
+              <option v-for="c in CATEGORY_OPTIONS" :key="c.value" :value="c.value">{{ c.label }}</option>
+            </select>
+          </div>
           <div class="grid grid-cols-2 gap-3">
             <div class="field">
               <label class="label">排序权重</label>
@@ -430,6 +443,13 @@ async function removeChangelog(log: any) {
           <div class="field">
             <label class="label">开源仓库地址</label>
             <input v-model="form.repo_url" class="input" placeholder="https://github.com/…" />
+          </div>
+          <div class="field">
+            <label class="label">Fork 上游仓库（选填）</label>
+            <input v-model="form.upstream_repo" class="input mono" placeholder="https://github.com/owner/repo" />
+            <p class="mt-1.5 text-[11px] leading-relaxed text-[var(--muted)]">
+              留空表示原创项目；填写后前台会标注「Fork 二开」并链接到上游仓库。
+            </p>
           </div>
           <div class="field">
             <label class="label">主语言</label>

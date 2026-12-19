@@ -1,14 +1,16 @@
 <script setup lang="ts">
 import { computed, onMounted, ref, watch, watchEffect } from 'vue'
-import { Plus, Search, Pencil, Trash2, ExternalLink, Pin, PinOff, X } from 'lucide-vue-next'
+import { Plus, Search, Pencil, Trash2, ExternalLink, Pin, PinOff, X, GitFork } from 'lucide-vue-next'
 import { api } from '../../lib/api'
-import { relativeTime, statusLabel } from '../../lib/format'
+import { CATEGORY_OPTIONS, categoryLabel, isForkProject, relativeTime, statusLabel, upstreamName } from '../../lib/format'
 import { toast, toastError } from '../../lib/toast'
 
 const loading = ref(true)
 const list = ref<any[]>([])
 const q = ref('')
 const visibility = ref('')
+const source = ref('')
+const categoryFilter = ref('')
 const selected = ref<Set<number>>(new Set())
 const busy = ref(false)
 const selectAllEl = ref<HTMLInputElement | null>(null)
@@ -30,12 +32,15 @@ const filtered = computed(() => {
   const kw = q.value.trim().toLowerCase()
   return list.value.filter((p) => {
     if (visibility.value && p.visibility !== visibility.value) return false
+    if (categoryFilter.value && p.category !== categoryFilter.value) return false
+    if (source.value === 'fork' && !isForkProject(p)) return false
+    if (source.value === 'original' && isForkProject(p)) return false
     if (kw && !`${p.name} ${p.slug} ${p.summary}`.toLowerCase().includes(kw)) return false
     return true
   })
 })
 
-watch([q, visibility], () => {
+watch([q, visibility, source, categoryFilter], () => {
   selected.value = new Set()
 })
 
@@ -101,11 +106,11 @@ async function remove(p: any) {
   }
 }
 
-function onStatusSelect(e: Event) {
+function onBatchSelect(action: string, e: Event) {
   const el = e.target as HTMLSelectElement
   const value = el.value
   el.value = ''
-  if (value) sendBatch('status', value)
+  if (value) sendBatch(action, value)
 }
 
 function togglePin(p: any) {
@@ -134,10 +139,19 @@ function togglePin(p: any) {
         <Search :size="15" class="absolute left-3 top-1/2 -translate-y-1/2 text-[var(--muted)]" />
         <input v-model="q" class="input !pl-9" placeholder="搜索名称或 slug…" />
       </div>
-      <select v-model="visibility" class="select sm:!w-[156px]">
+      <select v-model="visibility" class="select sm:!w-[136px]">
         <option value="">全部可见性</option>
         <option value="public">公开</option>
         <option value="private">私有</option>
+      </select>
+      <select v-model="source" class="select sm:!w-[136px]">
+        <option value="">全部来源</option>
+        <option value="original">原创</option>
+        <option value="fork">Fork 二开</option>
+      </select>
+      <select v-model="categoryFilter" class="select sm:!w-[150px]">
+        <option value="">全部分类</option>
+        <option v-for="c in CATEGORY_OPTIONS" :key="c.value" :value="c.value">{{ c.label }}</option>
       </select>
     </div>
 
@@ -154,12 +168,17 @@ function togglePin(p: any) {
         <button class="btn btn-sm" :disabled="busy" @click="sendBatch('visibility', 'private')">设为私有</button>
         <button class="btn btn-sm" :disabled="busy" @click="sendBatch('pin')"><Pin :size="12" /> 置顶</button>
         <button class="btn btn-sm" :disabled="busy" @click="sendBatch('unpin')"><PinOff :size="12" /> 取消置顶</button>
-        <select class="select !h-[30px] !w-[118px] !py-1 !text-[12px]" :disabled="busy" value="" @change="onStatusSelect">
+        <select class="select !h-[30px] !w-[112px] !py-1 !text-[12px]" :disabled="busy" value="" @change="onBatchSelect('status', $event)">
           <option value="">改状态…</option>
           <option value="active">活跃开发</option>
           <option value="maintaining">维护中</option>
           <option value="archived">已归档</option>
           <option value="experiment">实验性</option>
+        </select>
+        <select class="select !h-[30px] !w-[128px] !py-1 !text-[12px]" :disabled="busy" value="" @change="onBatchSelect('category', $event)">
+          <option value="">改分类…</option>
+          <option v-for="c in CATEGORY_OPTIONS" :key="c.value" :value="c.value">{{ c.label }}</option>
+          <option value="__clear">未分类</option>
         </select>
         <button class="btn btn-sm btn-danger ml-auto" :disabled="busy" @click="batchDelete"><Trash2 :size="12" /> 删除</button>
       </div>
@@ -198,8 +217,18 @@ function togglePin(p: any) {
                     <Pin :size="12" :class="p.pinned ? 'text-[var(--accent)]' : 'text-[var(--border-strong)]'" />
                   </button>
                   <RouterLink :to="`/admin/projects/${p.id}/edit`" class="font-medium hover:text-[var(--accent)]">{{ p.name }}</RouterLink>
+                  <span
+                    v-if="isForkProject(p)"
+                    class="tag !gap-1 !px-1.5 !py-0 !text-[10px]"
+                    :title="`Fork 自 ${upstreamName(p.upstream_repo)}`"
+                  >
+                    <GitFork :size="9" /> Fork
+                  </span>
                 </div>
-                <div class="mono text-[11px] text-[var(--muted)]">/{{ p.slug }}</div>
+                <div class="mono text-[11px] text-[var(--muted)]">
+                  /{{ p.slug }}
+                  <span v-if="categoryLabel(p.category)" class="font-sans tracking-normal"> · {{ categoryLabel(p.category) }}</span>
+                </div>
               </td>
               <td>
                 <span class="pill" :class="p.visibility === 'public' ? 'pill-active' : 'pill-experiment'">{{ p.visibility === 'public' ? '公开' : '私有' }}</span>

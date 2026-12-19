@@ -6,25 +6,28 @@
 
 ### 前台（无需登录）
 
-- 项目卡片流：封面 / 渐变占位、简介、技术栈标签、维护状态、Star、更新时间
-- 搜索 + 按状态 / 技术栈筛选
-- 项目详情：图片画廊、Markdown 正文、在线预览与仓库链接、更新日志时间线
+- 项目卡片流：封面 / 斜纹占位、简介、技术栈标签、维护状态、分类、Fork 徽章、Star、更新时间
+- 搜索 + 按状态 / 技术栈 / 分类 / 来源（原创 / Fork 二开）筛选；顶部统计区分原创与 Fork 数量
+- 项目详情：图片画廊、Markdown 正文、在线预览与仓库链接、Fork 上游说明与上游仓库、更新日志时间线、相关项目推荐
+- 更新动态页 `/updates`：聚合所有公开项目的版本记录，按年分组、可展开全文与分页加载
 - 深/浅色主题、响应式布局、About 页
 - `/rss.xml`（项目与更新日志动态）、`/sitemap.xml`、`/robots.txt`
+- 功能设计说明见 [docs/feature-design.md](docs/feature-design.md)
 
 ### 后台（登录后可见）
 
 | 模块 | 说明 |
 | --- | --- |
 | **概览** | 项目 / 更新日志 / 媒体 / 操作数统计，状态分布与技术栈 Top，最近项目、最近日志与审计 |
-| **项目管理** | 项目 CRUD、置顶 / 排序、公开 / 私有切换；**勾选后批量改可见性、状态、置顶或删除**；行内快捷置顶；Markdown 编辑器（实时预览）；封面上传与多图画廊；更新日志增删；「AI 生成简介」 |
+| **项目管理** | 项目 CRUD、置顶 / 排序、公开 / 私有切换、**项目分类**、**Fork 上游仓库**；按来源 / 分类筛选；**勾选后批量改可见性、状态、分类、置顶或删除**；行内快捷置顶；Markdown 编辑器（实时预览）；封面上传与多图画廊；更新日志增删；「AI 生成简介」 |
 | **更新日志** | 跨项目时间线、按项目筛选、新增 / 删除日志、长内容折叠与 Markdown 展开、RSS 入口 |
 | **媒体库** | R2 图片网格、上传、复制链接、查看原图、删除；显示每张图被哪些项目引用 |
+| **项目巡检** | 公开项目完整度评分（缺封面 / 简介过短 / 缺详情 / 无技术栈 / 无仓库 / 无演示 / 无日志），按问题分组跳转编辑；**一键检测演示与仓库链接可达性**（HTTP 状态与耗时，403/429 单独标注） |
 | **操作日志** | 全量审计记录，按操作类型筛选、分页加载、详情查看 |
 | **GitHub 管理** | 我的仓库（单个 / 一键全部导入为项目）；**GitHub Releases 同步为更新日志**（单个项目或全部）；**我贡献过的外部项目**（年度贡献热力图、PR / Issue / Commit 构成、逐仓库贡献明细）；组织与成员 |
 | **Cloudflare 管理** | 账号概览与近 7 天 Workers 请求量；Workers / Pages / D1 / KV / R2 列表；域名与 DNS 记录（新增 / 删除） |
 | **MCP 与 AI** | OpenAI 兼容接口配置；生成简介 / 整理更新日志；基于项目数据的自然语言对话查询；外部 MCP Server 管理与连通性测试（Streamable HTTP） |
-| **站点设置** | 外观（浅色 / 深色 / 跟随系统）、站点名称、标题、简介、社交链接、页脚 |
+| **站点设置** | 外观（浅色 / 深色 / 跟随系统）、站点名称、标题、简介、社交链接、页脚；**导出 JSON 数据备份**（不含 AI Key） |
 
 后台支持 **⌘K / Ctrl+K 命令面板**：搜索页面、项目，直接执行新建项目、同步 Releases、切换主题、退出登录等操作。
 
@@ -81,15 +84,16 @@
 ├─ worker/
 │  ├─ index.ts              # Hono 入口，挂载路由与鉴权
 │  ├─ env.ts                # Env / Session 类型
-│  ├─ lib/                  # auth（会话与 CSRF）、db、cf、github 封装
-│  └─ routes/               # auth / public / assets / projects / cf / github / ai
+│  ├─ lib/                  # auth（会话与 CSRF）、db、cf、github、meta（分类与来源）封装
+│  └─ routes/               # auth / public / assets / projects / ops（巡检与导出）/ cf / github / ai
 ├─ src/
-│  ├─ views/                # Home、ProjectDetail、About、Login、NotFound
-│  │  └─ admin/             # AdminLayout、Dashboard、Projects、ProjectEdit、GithubManage、CloudflareManage、AiMcp、Settings
+│  ├─ views/                # Home、ProjectDetail、Updates、About、Login、NotFound
+│  │  └─ admin/             # AdminLayout、Dashboard、Projects、ProjectEdit、Assets、Changelogs、Health、Logs、GithubManage、CloudflareManage、AiMcp、Settings
 │  ├─ components/           # NavBar、Footer、ProjectCard、Toasts
 │  ├─ stores/               # auth、site
 │  └─ lib/                  # api、markdown、format、theme、toast
-├─ migrations/0001_init.sql # 表结构 + 默认设置 + 示例项目
+├─ migrations/              # 0001 初始表结构；0002 项目来源（upstream_repo）与分类（category）
+├─ docs/feature-design.md   # 来源、分类、巡检等功能的详细设计说明
 ├─ wrangler.jsonc           # Worker、Static Assets、D1 / R2 / KV 绑定
 └─ .github/workflows/       # CI 与自动部署
 ```
@@ -191,13 +195,13 @@ pnpm exec wrangler dev           # 打开 http://127.0.0.1:8787
 
 ## API 概览
 
-公开：`GET /api/public/site`、`GET /api/public/projects`、`GET /api/public/projects/:slug`、`GET /api/assets/*`
+公开：`GET /api/public/site`、`GET /api/public/projects`（支持 `q / tech / status / category / source`）、`GET /api/public/projects/:slug`（含 `related`）、`GET /api/public/changelogs`、`GET /api/assets/*`
 
 认证：`POST /api/auth/login`、`POST /api/auth/logout`、`GET /api/auth/me`、`GET /api/auth/imu/start`、`GET /api/auth/imu/callback`
 
 后台（均需登录）：
 
-- `GET /api/admin/overview`
+- `GET /api/admin/overview`、`GET /api/admin/health`、`POST /api/admin/health/links`、`GET /api/admin/export`
 - `GET/POST /api/admin/projects`、`GET/PUT/DELETE /api/admin/projects/:id`、`POST /api/admin/projects/batch`
 - `GET /api/admin/changelogs`、`POST /api/admin/projects/:id/changelogs`、`DELETE /api/admin/changelogs/:id`
 - `GET /api/admin/assets`、`DELETE /api/admin/assets/*`、`POST /api/admin/upload`
@@ -212,6 +216,7 @@ pnpm exec wrangler dev           # 打开 http://127.0.0.1:8787
 - GitHub 仅能取到近一年的逐日贡献明细（GraphQL `contributionsCollection` 的时间范围限制）
 - 组织成员列表来自公开接口；角色（Owner / Member）与团队归属需给令牌补充 `read:org` 权限
 - 贡献明细中的 PR / Issue 每个仓库最多取 50 条（GraphQL `first: 50`）
+- 链接巡检从 Worker 发起请求，部分站点会拦截自动访问（返回 403 / 429），页面会单独标注为「可能反爬」；单次最多检测 36 个地址
 
 ## License
 

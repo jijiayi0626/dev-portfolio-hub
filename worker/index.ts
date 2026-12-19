@@ -8,6 +8,7 @@ import cfRoutes from './routes/cf'
 import githubRoutes from './routes/github'
 import aiRoutes from './routes/ai'
 import feedRoutes from './routes/feed'
+import opsRoutes from './routes/ops'
 import { requireAuth, sameOriginGuard } from './lib/auth'
 
 const app = new Hono<AppEnv>()
@@ -25,6 +26,7 @@ app.route('/', feedRoutes)
 const admin = new Hono<AppEnv>()
 admin.use('*', requireAuth)
 admin.route('/', projectsRoutes)
+admin.route('/', opsRoutes)
 admin.route('/cf', cfRoutes)
 admin.route('/github', githubRoutes)
 admin.route('/ai', aiRoutes)

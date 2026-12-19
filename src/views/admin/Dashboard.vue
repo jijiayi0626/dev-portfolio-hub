@@ -13,6 +13,7 @@ import {
   ArrowRight,
   Command,
   ArrowUpRight,
+  ShieldCheck,
 } from 'lucide-vue-next'
 import { api } from '../../lib/api'
 import { formatBytes, formatDate, relativeTime, statusLabel } from '../../lib/format'
@@ -39,7 +40,7 @@ const cards = computed(() => [
     key: 'total',
     label: '项目总数',
     value: stats.value.total,
-    sub: `公开 ${stats.value.public} · 私有 ${stats.value.private}`,
+    sub: `公开 ${stats.value.public} · 私有 ${stats.value.private} · Fork ${stats.value.fork ?? 0}`,
     icon: FolderGit2,
     color: 'var(--accent)',
     to: '/admin/projects',
@@ -89,6 +90,7 @@ const quickLinks = [
   { to: '/admin/cloudflare', label: 'Cloudflare', desc: 'Workers、Pages、DNS', icon: Cloud, color: 'var(--accent)' },
   { to: '/admin/ai', label: 'MCP 与 AI', desc: '模型配置与工具', icon: Sparkles, color: 'var(--purple)' },
   { to: '/admin/assets', label: '媒体库', desc: 'R2 图片资源', icon: ImageIcon, color: 'var(--info)' },
+  { to: '/admin/health', label: '项目巡检', desc: '完整度与链接检测', icon: ShieldCheck, color: 'var(--warn)' },
 ]
 
 </script>
