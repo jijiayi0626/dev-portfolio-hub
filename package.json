@@ -1,0 +1,36 @@
+{
+  "name": "dev-portfolio-hub",
+  "private": true,
+  "version": "1.0.0",
+  "type": "module",
+  "description": "个人开源项目展示与管理平台 · Vue 3 + Hono + Cloudflare Workers 单 Worker 部署",
+  "scripts": {
+    "dev": "vite",
+    "dev:api": "wrangler dev",
+    "build": "vite build",
+    "typecheck": "vue-tsc --noEmit",
+    "preview": "vite preview",
+    "deploy": "pnpm build && wrangler deploy",
+    "db:migrate:local": "wrangler d1 migrations apply dev-portfolio-hub --local",
+    "db:migrate:remote": "wrangler d1 migrations apply dev-portfolio-hub --remote",
+    "cf-typegen": "wrangler types"
+  },
+  "dependencies": {
+    "dompurify": "^3.2.4",
+    "hono": "^4.7.0",
+    "lucide-vue-next": "^0.470.0",
+    "marked": "^15.0.0",
+    "pinia": "^2.3.0",
+    "vue": "^3.5.13",
+    "vue-router": "^4.5.0"
+  },
+  "devDependencies": {
+    "@tailwindcss/vite": "^4.0.0",
+    "@vitejs/plugin-vue": "^5.2.1",
+    "tailwindcss": "^4.0.0",
+    "typescript": "^5.7.3",
+    "vite": "^6.0.7",
+    "vue-tsc": "^2.2.0",
+    "wrangler": "^4.0.0"
+  }
+}

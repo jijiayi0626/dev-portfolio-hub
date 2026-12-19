@@ -1,0 +1,23 @@
+# 本地开发用变量（复制为 .dev.vars，不要提交到 git）
+# 生产环境用 `wrangler secret put <NAME>` 设置同名密钥
+
+# 后台登录密码（没有配置 IMU 通行证时使用）
+ADMIN_PASSWORD=change-me
+
+# 会话与签名用随机串
+JWT_SECRET=change-me-to-a-random-string
+
+# Cloudflare 管理模块（API Token，最小权限：Workers/D1/KV/R2 Read + Zone DNS Edit）
+CF_API_TOKEN=
+
+# GitHub 管理模块（fine-grained PAT 或 GitHub App 安装令牌）
+GITHUB_TOKEN=
+
+# IMU 通行证 OAuth2（可选，不填则只能密码登录）
+IMU_CLIENT_ID=
+IMU_CLIENT_SECRET=
+IMU_AUTH_URL=
+IMU_TOKEN_URL=
+IMU_USERINFO_URL=
+IMU_SCOPE=openid profile email
+IMU_REDIRECT_URI=

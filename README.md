@@ -1,0 +1,196 @@
+# Dev Portfolio Hub
+
+个人开源项目展示与管理平台 —— **一个 Cloudflare Worker 同时托管 Vue 3 前端与 Hono API**，数据存 D1、图片放 R2、会话与缓存用 KV。前台是对外的作品集，后台是站长自己的控制台。
+
+## 功能
+
+### 前台（无需登录）
+
+- 项目卡片流：封面 / 渐变占位、简介、技术栈标签、维护状态、Star、更新时间
+- 搜索 + 按状态 / 技术栈筛选
+- 项目详情：图片画廊、Markdown 正文、在线预览与仓库链接、更新日志时间线
+- 深浅色主题、响应式布局、About 页
+
+### 后台（登录后可见）
+
+| 模块 | 说明 |
+| --- | --- |
+| **项目管理** | 项目 CRUD、置顶 / 排序、公开 / 私有切换；Markdown 编辑器（实时预览）；封面上传与多图画廊；更新日志增删；「AI 生成简介」 |
+| **GitHub 管理** | 我的仓库（一键导入为项目）；**我贡献过的外部项目**（年度贡献热力图、PR / Issue / Commit 构成、逐仓库贡献明细）；组织与成员 |
+| **Cloudflare 管理** | 账号概览与近 7 天 Workers 请求量；Workers / Pages / D1 / KV / R2 列表；域名与 DNS 记录（新增 / 删除） |
+| **MCP 与 AI** | OpenAI 兼容接口配置；生成简介 / 整理更新日志；基于项目数据的自然语言对话查询；外部 MCP Server 管理与连通性测试（Streamable HTTP） |
+| **站点设置** | 站点名称、标题、简介、社交链接、页脚；操作审计日志 |
+
+### 私有项目
+
+`visibility = private` 的项目只出现在后台。**服务端强制过滤**：公开接口不返回其任何字段，详情接口直接 404；其引用的 R2 图片在未登录时也返回 401。不是靠前端隐藏。
+
+## 技术栈
+
+| 层 | 选型 |
+| --- | --- |
+| 前端 | Vue 3 (`<script setup>`) + Vue Router 4 + Pinia + TypeScript + Tailwind CSS v4 |
+| 渲染 | marked + DOMPurify（Markdown 渲染后消毒，防 XSS） |
+| 后端 | Hono on Cloudflare Workers |
+| 存储 | Cloudflare D1（SQLite） / R2 / KV |
+| 部署 | **单一 Worker**：Workers Static Assets 托管 `dist/client`，`/api/*` 由 `run_worker_first` 强制进 Worker |
+| 工具链 | Vite 6 + pnpm + Wrangler 4 |
+
+## 架构
+
+```
+浏览器
+  └─> Cloudflare Worker（dev-portfolio-hub）
+        ├─ /api/*  ──> Hono
+        │               ├─ D1   projects / changelogs / settings / audit_logs / mcp_servers
+        │               ├─ R2   项目图片（经 /api/assets/* 代理，桶不公开）
+        │               ├─ KV   会话、GitHub / 贡献数据缓存、OAuth state
+        │               ├─ Cloudflare API v4 + GraphQL（服务端代理）
+        │               ├─ GitHub REST + GraphQL（服务端代理）
+        │               └─ AI / MCP Server
+        └─ 其余路径 ──> Workers Static Assets（Vue SPA）
+                          └─ 未命中 → index.html（not_found_handling = single-page-application）
+```
+
+**为什么用 API 而不是 MCP 同步数据**：MCP 是给模型调工具的协议，做后台的持续同步、缓存、限流和最小权限控制都不合适。Cloudflare 与 GitHub 的数据一律走官方 API（API Token / GitHub PAT 或 App），MCP 只出现在「MCP 与 AI」模块，作为让模型读写项目数据的工具层。
+
+## 目录结构
+
+```
+.
+├─ worker/
+│  ├─ index.ts              # Hono 入口，挂载路由与鉴权
+│  ├─ env.ts                # Env / Session 类型
+│  ├─ lib/                  # auth（会话与 CSRF）、db、cf、github 封装
+│  └─ routes/               # auth / public / assets / projects / cf / github / ai
+├─ src/
+│  ├─ views/                # Home、ProjectDetail、About、Login、NotFound
+│  │  └─ admin/             # AdminLayout、Dashboard、Projects、ProjectEdit、GithubManage、CloudflareManage、AiMcp、Settings
+│  ├─ components/           # NavBar、Footer、ProjectCard、Toasts
+│  ├─ stores/               # auth、site
+│  └─ lib/                  # api、markdown、format、theme、toast
+├─ migrations/0001_init.sql # 表结构 + 默认设置 + 示例项目
+├─ wrangler.jsonc           # Worker、Static Assets、D1 / R2 / KV 绑定
+└─ .github/workflows/       # CI 与自动部署
+```
+
+## 本地开发
+
+```bash
+pnpm install
+cp .dev.vars.example .dev.vars   # 填入 ADMIN_PASSWORD、CF_API_TOKEN、GITHUB_TOKEN 等
+pnpm exec wrangler d1 migrations apply dev-portfolio-hub --local
+pnpm build                       # 生成 dist/client
+pnpm exec wrangler dev           # 打开 http://127.0.0.1:8787
+```
+
+前端热更新开发（可选）：一个终端跑 `wrangler dev`，另一个终端跑 `pnpm dev`（Vite 默认把 `/api` 代理到 8787）。
+
+## 部署到自己的 Cloudflare 账号
+
+1. **创建资源**（名称可自定，记得同步改 `wrangler.jsonc`）：
+
+   ```bash
+   pnpm exec wrangler d1 create dev-portfolio-hub
+   pnpm exec wrangler kv namespace create dev-portfolio-hub-kv
+   pnpm exec wrangler r2 bucket create dev-portfolio-hub-assets
+   ```
+
+   把返回的 `database_id`、KV `id` 填进 `wrangler.jsonc`。
+
+2. **执行远程迁移**：
+
+   ```bash
+   pnpm exec wrangler d1 migrations apply dev-portfolio-hub --remote
+   ```
+
+3. **设置密钥**：
+
+   ```bash
+   pnpm exec wrangler secret put ADMIN_PASSWORD     # 后台密码（IMU 未配置时的登录方式）
+   pnpm exec wrangler secret put JWT_SECRET
+   pnpm exec wrangler secret put CF_API_TOKEN       # Cloudflare 管理模块
+   pnpm exec wrangler secret put GITHUB_TOKEN       # GitHub 管理模块
+   # IMU 通行证（可选）
+   pnpm exec wrangler secret put IMU_CLIENT_ID
+   pnpm exec wrangler secret put IMU_CLIENT_SECRET
+   ```
+
+   非密钥配置写在 `wrangler.jsonc` 的 `vars`：`CF_ACCOUNT_ID`、`GITHUB_LOGIN`、`SITE_URL`、`ADMIN_EMAILS`（管理员白名单，逗号分隔）。
+
+4. **部署**：
+
+   ```bash
+   pnpm build
+   pnpm exec wrangler deploy
+   ```
+
+   首次部署后访问 `https://dev-portfolio-hub.<你的子域>.workers.dev`。
+
+5. **（可选）绑定自定义域名**：在 Cloudflare 控制台给 Worker 添加 Custom Domain，或使用 `routes` 配置。本项目使用 `not_found_handling = single-page-application` 与 `run_worker_first = ["/api/*"]`，SPA 刷新与 `/api/*` 都不会 404。
+
+### 自动部署（GitHub Actions）
+
+`.github/workflows/deploy.yml` 在 push 到 `main` 时执行迁移并 `wrangler deploy`。在仓库 **Settings → Secrets and variables → Actions** 添加：
+
+- `CLOUDFLARE_API_TOKEN`（需要 Workers Scripts 编辑、D1 编辑、KV 编辑、R2 编辑权限）
+- `CLOUDFLARE_ACCOUNT_ID`
+
+### 环境变量一览
+
+| 名称 | 类型 | 用途 |
+| --- | --- | --- |
+| `ADMIN_PASSWORD` | secret | 后台密码登录 |
+| `JWT_SECRET` | secret | 会话相关随机密钥 |
+| `CF_API_TOKEN` | secret | Cloudflare API v4 / GraphQL 代理 |
+| `CF_ACCOUNT_ID` | var | Cloudflare 账号 ID |
+| `GITHUB_TOKEN` | secret | GitHub REST / GraphQL 代理（repo 权限） |
+| `GITHUB_LOGIN` | var | 要展示的 GitHub 用户名 |
+| `ADMIN_EMAILS` | var | 管理员邮箱白名单（IMU 登录时校验） |
+| `IMU_CLIENT_ID` / `IMU_CLIENT_SECRET` | secret | IMU 通行证 OAuth2 客户端凭据 |
+| `IMU_AUTH_URL` / `IMU_TOKEN_URL` / `IMU_USERINFO_URL` | var | IMU 通行证端点 |
+| `IMU_SCOPE` / `IMU_REDIRECT_URI` | var | IMU scope 与回调地址（回调默认 `${origin}/api/auth/imu/callback`） |
+| `SITE_URL` | var | 站点对外地址 |
+
+### IMU 通行证登录
+
+在 IMU 侧把回调地址设为 `https://<你的域名>/api/auth/imu/callback`，并配置上面 5 个 IMU 变量后，登录页会出现「使用 IMU 通行证登录」。流程：`/api/auth/imu/start` 生成 state → 跳转 IMU 授权 → 回调 `/api/auth/imu/callback` 用 code 换 token → 拉取 userinfo → 校验 `ADMIN_EMAILS` 白名单 → 建会话。
+
+> 注意：OAuth 回调属于浏览器**导航请求**。本项目已把 `/api/*` 放进 `run_worker_first`，所以回调一定进 Worker；如果改路由配置，务必保留这条，否则回调会被当成 SPA 页面返回 index.html。
+
+## 安全设计
+
+- 会话：随机 session id 存在 KV，HttpOnly + Secure + SameSite=Lax Cookie，可随时吊销
+- 密码：常量时间比较；后台接口统一走鉴权中间件，未登录返回 401
+- CSRF：SameSite Cookie + 写操作校验 `Origin` 与 Host 一致
+- 私有项目：SQL 条件过滤 + 图片访问二次校验（公开项目引用才允许匿名读）
+- 上传：仅图片、≤ 5MB、UUID 文件名
+- Markdown：渲染后 DOMPurify 消毒
+- 审计：项目增删改、DNS 变更、配置修改均写入 `audit_logs`
+- 凭据：全部在 Worker secret 中，前端不接触任何第三方 Token
+
+## API 概览
+
+公开：`GET /api/public/site`、`GET /api/public/projects`、`GET /api/public/projects/:slug`、`GET /api/assets/*`
+
+认证：`POST /api/auth/login`、`POST /api/auth/logout`、`GET /api/auth/me`、`GET /api/auth/imu/start`、`GET /api/auth/imu/callback`
+
+后台（均需登录）：
+
+- `GET/POST /api/admin/projects`、`GET/PUT/DELETE /api/admin/projects/:id`
+- `POST /api/admin/projects/:id/changelogs`、`DELETE /api/admin/changelogs/:id`
+- `POST /api/admin/upload`、`GET/PUT /api/admin/settings`、`GET /api/admin/audit`
+- `GET /api/admin/cf/{overview,workers,pages,d1,kv,r2,zones}`、`GET/POST /api/admin/cf/zones/:zoneId/dns`、`DELETE /api/admin/cf/zones/:zoneId/dns/:recordId`
+- `GET /api/admin/github/{overview,repos,contributions,orgs}`、`GET /api/admin/github/contributions/:owner/:repo/activity`、`POST /api/admin/github/import`
+- `GET/PUT /api/admin/ai/config`、`POST /api/admin/ai/{generate,chat}`、`GET/POST/DELETE /api/admin/ai/mcp/servers`、`POST /api/admin/ai/mcp/servers/:id/test`
+
+## 已知限制
+
+- Cloudflare 管理模块的 DNS 功能需要 `CF_API_TOKEN` 具备 **Zone → DNS → Edit** 权限，否则接口会明确提示缺少权限
+- GitHub 仅能取到近一年的逐日贡献明细（GraphQL `contributionsCollection` 的时间范围限制）
+- 组织成员列表来自公开接口；角色（Owner / Member）与团队归属需给令牌补充 `read:org` 权限
+- 贡献明细中的 PR / Issue 每个仓库最多取 50 条（GraphQL `first: 50`）
+
+## License
+
+MIT
