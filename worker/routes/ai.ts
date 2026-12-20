@@ -35,9 +35,16 @@ async function aiChat(env: any, messages: any[], maxTokens = 1024) {
     /* ignore */
   }
   if (!res.ok) {
-    const msg = json?.error?.message || text.slice(0, 300) || `AI 接口错误 ${res.status}`
-    const err = new Error(msg) as any
-    err.status = 502
+    const raw = String(json?.error?.message || json?.message || '').trim()
+    const isHtml = /text\/html/i.test(res.headers.get('content-type') || '') || /^\s*<!doctype html/i.test(text)
+    const isRate = res.status === 429 || /tpm|rpm|rate[ -]?limit|too many requests|quota|exceed/i.test(raw)
+    const message = isRate
+      ? `AI 接口限流（${raw || `HTTP ${res.status}`}）：上游每分钟 Token 或请求配额已用尽，请稍后重试或更换模型`
+      : isHtml
+        ? `AI 接口返回异常页面（HTTP ${res.status}），请检查 Base URL 是否指向 OpenAI 兼容接口`
+        : raw.slice(0, 200) || `AI 接口错误 ${res.status}`
+    const err = new Error(message) as any
+    err.status = isRate ? 429 : 502
     throw err
   }
   const content = json?.choices?.[0]?.message?.content || ''
