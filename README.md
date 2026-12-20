@@ -13,6 +13,7 @@
 - 深/浅色主题、响应式布局、About 页
 - `/rss.xml`（项目与更新日志动态）、`/sitemap.xml`、`/robots.txt`
 - 功能设计说明见 [docs/feature-design.md](docs/feature-design.md)
+- 设计思路与改动 diff 合集见 [docs/design-and-changes.md](docs/design-and-changes.md)
 
 ### 后台（登录后可见）
 
@@ -94,6 +95,7 @@
 │  └─ lib/                  # api、markdown、format、theme、toast
 ├─ migrations/              # 0001 初始表结构；0002 项目来源（upstream_repo）与分类（category）
 ├─ docs/feature-design.md   # 来源、分类、巡检等功能的详细设计说明
+├─ docs/design-and-changes.md # 设计思路与代码改动 diff 合集
 ├─ wrangler.jsonc           # Worker、Static Assets、D1 / R2 / KV 绑定
 └─ .github/workflows/       # CI 与自动部署
 ```
