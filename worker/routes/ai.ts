@@ -8,25 +8,32 @@ async function getAiConfig(env: any) {
   return {
     baseUrl: (await getSetting(env, 'ai_base_url')).trim(),
     model: (await getSetting(env, 'ai_model')).trim(),
+    fallbackModel: (await getSetting(env, 'ai_model_fallback')).trim(),
     apiKey: (await getSetting(env, 'ai_api_key')).trim(),
   }
 }
 
-async function aiChat(env: any, messages: any[], maxTokens = 1024) {
-  const cfg = await getAiConfig(env)
-  if (!cfg.baseUrl || !cfg.model || !cfg.apiKey) {
-    const err = new Error('尚未配置 AI 接口（Base URL / Model / API Key）') as any
-    err.status = 400
-    throw err
-  }
+/** 兼容 Base URL 末尾是否带 /chat/completions */
+function aiRoot(baseUrl: string) {
+  return baseUrl.trim().replace(/\/+$/, '').replace(/\/chat\/completions$/, '')
+}
+
+async function chatWithModel(cfg: any, model: string, messages: any[], maxTokens: number) {
   const endpoint = /\/chat\/completions$/.test(cfg.baseUrl)
     ? cfg.baseUrl
     : `${cfg.baseUrl.replace(/\/+$/, '')}/chat/completions`
-  const res = await fetch(endpoint, {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${cfg.apiKey}` },
-    body: JSON.stringify({ model: cfg.model, messages, temperature: 0.4, max_tokens: maxTokens }),
-  })
+  let res: Response
+  try {
+    res = await fetch(endpoint, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${cfg.apiKey}` },
+      body: JSON.stringify({ model, messages, temperature: 0.4, max_tokens: maxTokens }),
+    })
+  } catch (e: any) {
+    const err = new Error(`AI 接口网络异常：${e?.message || '请求失败'}`) as any
+    err.status = 502
+    throw err
+  }
   const text = await res.text()
   let json: any = null
   try {
@@ -48,7 +55,49 @@ async function aiChat(env: any, messages: any[], maxTokens = 1024) {
     throw err
   }
   const content = json?.choices?.[0]?.message?.content || ''
-  return { content, usage: json?.usage || null, model: json?.model || cfg.model }
+  return { content, usage: json?.usage || null, model: json?.model || model }
+}
+
+async function aiChat(env: any, messages: any[], maxTokens = 1024) {
+  const cfg = await getAiConfig(env)
+  if (!cfg.baseUrl || !cfg.model || !cfg.apiKey) {
+    const err = new Error('尚未配置 AI 接口（Base URL / Model / API Key）') as any
+    err.status = 400
+    throw err
+  }
+  // 主模型优先；主模型失败（限流 / 报错 / 网络异常）时自动切到备用模型重试一次
+  const models = Array.from(new Set([cfg.model, cfg.fallbackModel].filter(Boolean))) as string[]
+  const errors: any[] = []
+  for (let i = 0; i < models.length; i++) {
+    try {
+      const r = await chatWithModel(cfg, models[i], messages, maxTokens)
+      return { ...r, fallback: i > 0 }
+    } catch (e: any) {
+      errors.push(e)
+    }
+  }
+  if (errors.length === 1) throw errors[0]
+  const err = new Error(
+    models.map((m, i) => `${i === 0 ? '主模型' : '备用模型'} ${m}：${errors[i]?.message || '失败'}`).join('；'),
+  ) as any
+  err.status = errors[0]?.status || errors[errors.length - 1]?.status || 502
+  throw err
+}
+
+/** 读取上游可用模型列表，供后台下拉提示；失败时返回空数组不阻塞页面 */
+async function listModels(cfg: any): Promise<string[]> {
+  if (!cfg.baseUrl || !cfg.apiKey) return []
+  try {
+    const res = await fetch(`${aiRoot(cfg.baseUrl)}/models`, {
+      headers: { Authorization: `Bearer ${cfg.apiKey}` },
+    })
+    if (!res.ok) return []
+    const json: any = await res.json().catch(() => null)
+    const rows = Array.isArray(json?.data) ? json.data : []
+    return rows.map((m: any) => String(m?.id || '').trim()).filter(Boolean)
+  } catch {
+    return []
+  }
 }
 
 // ── AI 配置 ──
@@ -60,6 +109,7 @@ aiRoutes.get('/config', async (c) => {
     data: {
       baseUrl: all.ai_base_url || '',
       model: all.ai_model || '',
+      fallbackModel: all.ai_model_fallback || '',
       apiKeySet: !!key,
       apiKeyMasked: key ? `${key.slice(0, 3)}****${key.slice(-4)}` : '',
     },
@@ -71,6 +121,7 @@ aiRoutes.put('/config', async (c) => {
   const user = c.get('user') as any
   if (body.baseUrl !== undefined) await setSetting(c.env, 'ai_base_url', String(body.baseUrl || '').trim())
   if (body.model !== undefined) await setSetting(c.env, 'ai_model', String(body.model || '').trim())
+  if (body.fallbackModel !== undefined) await setSetting(c.env, 'ai_model_fallback', String(body.fallbackModel || '').trim())
   if (body.apiKey && !String(body.apiKey).includes('****')) await setSetting(c.env, 'ai_api_key', String(body.apiKey).trim())
   await audit(c.env, user?.name || 'admin', 'ai.config.update', 'settings', '', { keys: Object.keys(body) })
   const all = await getAllSettings(c.env)
@@ -80,10 +131,17 @@ aiRoutes.put('/config', async (c) => {
     data: {
       baseUrl: all.ai_base_url || '',
       model: all.ai_model || '',
+      fallbackModel: all.ai_model_fallback || '',
       apiKeySet: !!key,
       apiKeyMasked: key ? `${key.slice(0, 3)}****${key.slice(-4)}` : '',
     },
   })
+})
+
+/** 上游可用模型列表，供后台主/备用模型下拉选择 */
+aiRoutes.get('/models', async (c) => {
+  const list = await listModels(await getAiConfig(c.env))
+  return c.json({ code: 0, data: { list } })
 })
 
 aiRoutes.post('/generate', async (c) => {
@@ -103,7 +161,7 @@ aiRoutes.post('/generate', async (c) => {
       { role: 'system', content: system },
       { role: 'user', content: `项目名称：${name}\n\n${content}` },
     ], 800)
-    return c.json({ code: 0, data: { text: r.content, usage: r.usage, model: r.model } })
+    return c.json({ code: 0, data: { text: r.content, usage: r.usage, model: r.model, fallback: r.fallback } })
   } catch (e: any) {
     return c.json({ code: e.status || 500, message: e.message }, e.status || 500)
   }
@@ -132,7 +190,7 @@ aiRoutes.post('/chat', async (c) => {
 
   try {
     const r = await aiChat(c.env, [{ role: 'system', content: system }, ...history], 1024)
-    return c.json({ code: 0, data: { text: r.content, usage: r.usage, model: r.model } })
+    return c.json({ code: 0, data: { text: r.content, usage: r.usage, model: r.model, fallback: r.fallback } })
   } catch (e: any) {
     return c.json({ code: e.status || 500, message: e.message }, e.status || 500)
   }

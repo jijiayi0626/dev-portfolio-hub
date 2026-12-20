@@ -177,12 +177,12 @@ async function aiSummary() {
   if (!content.trim()) return toast('先写点项目描述，AI 才有素材', 'error')
   aiBusy.value = true
   try {
-    const res = await api<{ text: string }>('/api/admin/ai/generate', {
+    const res = await api<{ text: string; model?: string; fallback?: boolean }>('/api/admin/ai/generate', {
       method: 'POST',
       body: JSON.stringify({ task: 'summary', name: form.value.name, content }),
     })
     form.value.summary = res.text.trim()
-    toast('已生成简介，记得保存', 'success')
+    toast(res.fallback && res.model ? `已生成简介（主模型限流，自动切换 ${res.model}），记得保存` : '已生成简介，记得保存', 'success')
   } catch (e) {
     toastError(e, '生成失败')
   } finally {

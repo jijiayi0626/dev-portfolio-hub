@@ -27,7 +27,7 @@
 | **操作日志** | 全量审计记录，按操作类型筛选、分页加载、详情查看 |
 | **GitHub 管理** | 我的仓库（单个 / 一键全部导入为项目）；**GitHub Releases 同步为更新日志**（单个项目或全部）；**我贡献过的外部项目**（年度贡献热力图、PR / Issue / Commit 构成、逐仓库贡献明细）；组织与成员 |
 | **Cloudflare 管理** | 账号概览与近 7 天 Workers 请求量；Workers / Pages / D1 / KV / R2 列表；域名与 DNS 记录（新增 / 删除） |
-| **MCP 与 AI** | OpenAI 兼容接口配置；生成简介 / 整理更新日志；基于项目数据的自然语言对话查询；外部 MCP Server 管理与连通性测试（Streamable HTTP） |
+| **MCP 与 AI** | OpenAI 兼容接口配置（主模型 + 备用模型，主模型限流/报错时自动切换重试）；生成简介 / 整理更新日志；基于项目数据的自然语言对话查询；外部 MCP Server 管理与连通性测试（Streamable HTTP） |
 | **站点设置** | 外观（浅色 / 深色 / 跟随系统）、站点名称、标题、简介、社交链接、页脚；**导出 JSON 数据备份**（不含 AI Key） |
 
 后台支持 **⌘K / Ctrl+K 命令面板**：搜索页面、项目，直接执行新建项目、同步 Releases、切换主题、退出登录等操作。
@@ -210,7 +210,7 @@ pnpm exec wrangler dev           # 打开 http://127.0.0.1:8787
 - `GET/PUT /api/admin/settings`、`GET /api/admin/audit?limit=&offset=&action=`
 - `GET /api/admin/cf/{overview,workers,pages,d1,kv,r2,zones}`、`GET/POST /api/admin/cf/zones/:zoneId/dns`、`DELETE /api/admin/cf/zones/:zoneId/dns/:recordId`
 - `GET /api/admin/github/{overview,repos,contributions,orgs}`、`GET /api/admin/github/contributions/:owner/:repo/activity`、`POST /api/admin/github/import`
-- `GET/PUT /api/admin/ai/config`、`POST /api/admin/ai/{generate,chat}`、`GET/POST/DELETE /api/admin/ai/mcp/servers`、`POST /api/admin/ai/mcp/servers/:id/test`
+- `GET/PUT /api/admin/ai/config`、`GET /api/admin/ai/models`、`POST /api/admin/ai/{generate,chat}`、`GET/POST/DELETE /api/admin/ai/mcp/servers`、`POST /api/admin/ai/mcp/servers/:id/test`
 
 ## 已知限制
 

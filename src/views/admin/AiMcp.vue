@@ -5,9 +5,19 @@ import { api } from '../../lib/api'
 import { toast, toastError } from '../../lib/toast'
 
 // ── AI 配置 ──
-const cfg = ref({ baseUrl: '', model: '', apiKey: '', apiKeySet: false, apiKeyMasked: '' })
+const cfg = ref({ baseUrl: '', model: '', fallbackModel: '', apiKey: '', apiKeySet: false, apiKeyMasked: '' })
 const cfgLoading = ref(true)
 const savingCfg = ref(false)
+const modelOptions = ref<string[]>([])
+
+async function loadModels() {
+  try {
+    const d = await api<{ list: string[] }>('/api/admin/ai/models')
+    modelOptions.value = d.list || []
+  } catch {
+    modelOptions.value = []
+  }
+}
 
 async function loadCfg() {
   cfgLoading.value = true
@@ -19,6 +29,7 @@ async function loadCfg() {
   } finally {
     cfgLoading.value = false
   }
+  loadModels()
 }
 
 async function saveCfg() {
@@ -26,10 +37,16 @@ async function saveCfg() {
   try {
     const d = await api('/api/admin/ai/config', {
       method: 'PUT',
-      body: JSON.stringify({ baseUrl: cfg.value.baseUrl, model: cfg.value.model, apiKey: cfg.value.apiKey }),
+      body: JSON.stringify({
+        baseUrl: cfg.value.baseUrl,
+        model: cfg.value.model,
+        fallbackModel: cfg.value.fallbackModel,
+        apiKey: cfg.value.apiKey,
+      }),
     })
     cfg.value = { ...d, apiKey: '' }
     toast('AI 配置已保存', 'success')
+    loadModels()
   } catch (e) {
     toastError(e, '保存失败')
   } finally {
@@ -50,12 +67,13 @@ async function runGenerate() {
   genBusy.value = true
   genResult.value = ''
   try {
-    const d = await api<{ text: string; usage: any }>('/api/admin/ai/generate', {
+    const d = await api<{ text: string; usage: any; model?: string; fallback?: boolean }>('/api/admin/ai/generate', {
       method: 'POST',
       body: JSON.stringify({ task: genTask.value, name: genName.value, content: genContent.value }),
     })
     genResult.value = d.text
     genUsage.value = d.usage
+    if (d.fallback && d.model) toast(`主模型繁忙，已自动切换 ${d.model} 生成`, 'info')
   } catch (e) {
     toastError(e, '生成失败')
   } finally {
@@ -76,12 +94,13 @@ async function sendChat() {
   chatInput.value = ''
   chatBusy.value = true
   try {
-    const d = await api<{ text: string; usage: any }>('/api/admin/ai/chat', {
+    const d = await api<{ text: string; usage: any; model?: string; fallback?: boolean }>('/api/admin/ai/chat', {
       method: 'POST',
       body: JSON.stringify({ messages: messages.value }),
     })
     messages.value.push({ role: 'assistant', content: d.text })
     chatUsage.value = d.usage
+    if (d.fallback && d.model) toast(`主模型繁忙，已自动切换 ${d.model} 回复`, 'info')
   } catch (e) {
     messages.value.pop()
     chatInput.value = text
@@ -184,13 +203,23 @@ const aiReady = computed(() => cfg.value.apiKeySet || !!cfg.value.apiKey)
             </div>
             <div class="grid gap-3 sm:grid-cols-2">
               <div class="field">
-                <label class="label">模型</label>
-                <input v-model="cfg.model" class="input mono" placeholder="gpt-4o-mini" />
+                <label class="label">主模型</label>
+                <input v-model="cfg.model" class="input mono" list="ai-model-options" placeholder="deepseek-flash" />
               </div>
               <div class="field">
-                <label class="label">API Key</label>
-                <input v-model="cfg.apiKey" type="password" class="input mono" :placeholder="cfg.apiKeySet ? `已设置（${cfg.apiKeyMasked}），留空不修改` : 'sk-…'" />
+                <label class="label">备用模型（可选）</label>
+                <input v-model="cfg.fallbackModel" class="input mono" list="ai-model-options" placeholder="glm-5.3" />
               </div>
+            </div>
+            <datalist id="ai-model-options">
+              <option v-for="m in modelOptions" :key="m" :value="m" />
+            </datalist>
+            <p class="mt-1.5 text-[11px] leading-relaxed text-[var(--muted)]">
+              主模型限流（TPM / RPM）或报错时，自动换备用模型重试一次。<span v-if="modelOptions.length">接口可用模型 {{ modelOptions.length }} 个，可从下拉选择。</span>
+            </p>
+            <div class="field">
+              <label class="label">API Key</label>
+              <input v-model="cfg.apiKey" type="password" class="input mono" :placeholder="cfg.apiKeySet ? `已设置（${cfg.apiKeyMasked}），留空不修改` : 'sk-…'" />
             </div>
             <button class="btn btn-primary btn-sm" :disabled="savingCfg" @click="saveCfg"><Save :size="13" /> {{ savingCfg ? '保存中…' : '保存配置' }}</button>
           </template>
