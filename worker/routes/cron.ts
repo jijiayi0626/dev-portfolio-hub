@@ -7,6 +7,7 @@ import {
   loadState,
   saveJobs,
   saveState,
+  snapEvery,
   snapMinute,
   type CronJob,
 } from '../lib/cron'
@@ -67,7 +68,7 @@ cronRoutes.put('/jobs', async (c) => {
       name: String(raw.name || existing?.name || id).trim(),
       kind: raw.kind === 'health' || raw.kind === 'releases' ? raw.kind : 'http',
       minute: snapMinute(Number.isFinite(Number(raw.minute)) ? Number(raw.minute) : existing?.minute ?? 0),
-      every: raw.every === undefined ? existing?.every ?? false : !!raw.every,
+      every: snapEvery(raw.every === undefined ? existing?.every : raw.every),
       enabled: raw.enabled === undefined ? existing?.enabled ?? true : !!raw.enabled,
       url: String(raw.url ?? existing?.url ?? '').trim(),
       method: String(raw.method || existing?.method || 'POST').toUpperCase(),
