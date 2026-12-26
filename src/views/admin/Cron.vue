@@ -19,6 +19,7 @@ type CronJobView = {
   name: string
   kind: 'http' | 'health' | 'releases'
   minute: number
+  every?: boolean
   enabled: boolean
   url?: string
   method?: string
@@ -35,7 +36,9 @@ const serverTime = ref('')
 const lastHealth = ref<any>(null)
 const lastReleases = ref<any>(null)
 
-const form = ref({ id: '', name: '', minute: 0, url: '', method: 'POST', secretHeader: '', secretValue: '', note: '' })
+const form = ref({ id: '', name: '', minute: 0, every: false, url: '', method: 'POST', secretHeader: '', secretValue: '', note: '' })
+// 触发器是 */5，只有 5 分钟槽位能触发
+const MINUTE_SLOTS = Array.from({ length: 12 }, (_, i) => i * 5)
 const saving = ref(false)
 const running = ref(false)
 const runResult = ref<any>(null)
@@ -60,18 +63,21 @@ onMounted(load)
 const builtinJobs = computed(() => jobs.value.filter((j) => j.id.startsWith('builtin:')))
 const externalJobs = computed(() => jobs.value.filter((j) => !j.id.startsWith('builtin:')))
 
-function minuteLabel(m: number) {
-  return `每小时第 ${String(m).padStart(2, '0')} 分`
+function slotLabel(j: CronJobView) {
+  return j.every ? '每 5 分钟' : `每小时第 ${String(j.minute).padStart(2, '0')} 分`
 }
 
 const nextDueLabel = computed(() => {
+  const enabled = jobs.value.filter((j) => j.enabled)
+  if (!enabled.length) return '—'
   const now = new Date()
+  // 下一次 */5 触发：UTC 分钟向上取整到 5 的倍数
   const m = now.getUTCMinutes()
-  const next = jobs.value.filter((j) => j.enabled).map((j) => j.minute).sort((a, b) => a - b)
-  const hit = next.find((x) => x >= m)
-  const final = hit === undefined ? next[0] : hit
-  if (final === undefined) return '—'
-  return `UTC ${String(Math.floor(final / 5) * 5).padStart(2, '0')}:00 左右`
+  const slot = Math.ceil(m / 5) * 5
+  const next = new Date(now)
+  next.setUTCSeconds(0, 0)
+  next.setUTCMinutes(slot)
+  return `${String(next.getUTCHours()).padStart(2, '0')}:${String(next.getUTCMinutes()).padStart(2, '0')} UTC 前后（有 ${enabled.filter((j) => j.every).length} 个每 5 分钟任务 + 命中槽位的任务）`
 })
 
 async function toggleJob(j: CronJobView) {
@@ -114,7 +120,8 @@ function pickJob(j: CronJobView) {
   form.value = {
     id: j.id,
     name: j.name,
-    minute: j.minute,
+    minute: MINUTE_SLOTS.includes(j.minute) ? j.minute : 0,
+    every: !!j.every,
     url: j.url || '',
     method: j.method || 'POST',
     secretHeader: j.secretHeader || '',
@@ -124,7 +131,7 @@ function pickJob(j: CronJobView) {
 }
 
 function clearForm() {
-  form.value = { id: '', name: '', minute: 0, url: '', method: 'POST', secretHeader: '', secretValue: '', note: '' }
+  form.value = { id: '', name: '', minute: 0, every: false, url: '', method: 'POST', secretHeader: '', secretValue: '', note: '' }
 }
 
 async function saveJob() {
@@ -136,6 +143,7 @@ async function saveJob() {
       name: form.value.name.trim(),
       kind: 'http',
       minute: Number(form.value.minute) || 0,
+      every: form.value.every,
       enabled: true,
       url: form.value.url.trim(),
       method: form.value.method,
@@ -228,7 +236,7 @@ function stateIcon(s?: JobState | null) {
                 <component :is="stateIcon(j.state)" v-if="stateIcon(j.state)" :size="14" :class="j.state?.lastOk ? 'text-[var(--ok)]' : 'text-[var(--danger)]'" />
                 <span class="text-[13.5px] font-medium">{{ j.name }}</span>
                 <span class="pill pill-active !text-[10px]">内置</span>
-                <span class="mono text-[11px] text-[var(--muted)]">每分钟第 {{ j.minute }} 分</span>
+                <span class="mono text-[11px] text-[var(--muted)]">{{ slotLabel(j) }}</span>
                 <button class="btn btn-sm ml-auto" @click="toggleJob(j)">
                   <PauseCircle v-if="j.enabled" :size="12" /> {{ j.enabled ? '暂停' : '启用' }}
                 </button>
@@ -255,7 +263,7 @@ function stateIcon(s?: JobState | null) {
               <div class="flex flex-wrap items-center gap-2">
                 <span class="text-[13.5px] font-medium">{{ j.name }}</span>
                 <span class="pill !text-[10px]" :class="j.url ? 'pill-active' : 'pill-archived'">{{ j.url ? '已配置回调' : '待配置回调' }}</span>
-                <span class="mono text-[11px] text-[var(--muted)]">每分钟第 {{ j.minute }} 分</span>
+                <span class="mono text-[11px] text-[var(--muted)]">{{ slotLabel(j) }}</span>
                 <span class="ml-auto flex items-center gap-1.5">
                   <button class="btn btn-sm" @click="pickJob(j)">编辑</button>
                   <button class="btn btn-sm" @click="toggleJob(j)"><PauseCircle v-if="j.enabled" :size="12" /> {{ j.enabled ? '暂停' : '启用' }}</button>
@@ -275,7 +283,7 @@ function stateIcon(s?: JobState | null) {
             </li>
           </ul>
           <p class="border-t border-[var(--border)] px-5 py-2.5 text-[11px] leading-relaxed text-[var(--muted)]">
-            说明：其他项目只需提供一个 HTTP 回调入口（如 /api/cron 或自己的定时接口），在下面的表单里登记「第几分钟」即可——不用再给它们单独配 Cron Trigger，所以只占本 Worker 这一个触发器配额。
+            说明：其他项目只需提供一个 HTTP 回调入口（如 /api/cron 或自己的定时接口），在下面的表单里登记「每小时第几分钟」即可——不用再给它们单独配 Cron Trigger，所以只占本 Worker 这一个触发器配额。
           </p>
         </div>
 
@@ -317,9 +325,15 @@ function stateIcon(s?: JobState | null) {
             <input v-model="form.name" class="input" placeholder="例如：workbuddy-trae-checkin" />
           </div>
           <div class="field">
-            <label class="label">每小时第几分钟触发（0–59）</label>
-            <input v-model.number="form.minute" type="number" min="0" max="59" class="input mono" />
+            <label class="label">触发时机（Cron 每 5 分钟触发一次，只能落在 5 分钟槽位）</label>
+            <select v-model.number="form.minute" class="select mono" :disabled="form.every">
+              <option v-for="m in MINUTE_SLOTS" :key="m" :value="m">每小时第 {{ String(m).padStart(2, '0') }} 分（UTC）</option>
+            </select>
           </div>
+          <label class="flex items-center gap-2 text-[12.5px] text-[var(--text-2)]">
+            <input v-model="form.every" type="checkbox" />
+            每次 5 分钟触发都运行（本站巡检 / 同步用；忽略上面的分钟）
+          </label>
           <div class="field">
             <label class="label">回调 URL</label>
             <input v-model="form.url" class="input mono" placeholder="https://example.workers.dev/api/cron" />
@@ -346,7 +360,7 @@ function stateIcon(s?: JobState | null) {
             <Save :size="13" /> {{ saving ? '保存中…' : form.id ? '保存修改' : '登记任务' }}
           </button>
           <p class="text-[11px] leading-relaxed text-[var(--muted)]">
-            计费与配额：所有任务共用这一个 5 分钟 Cron 触发器；回调只在对应的「第几分钟」被调用一次，不会更频繁。
+            计费与配额：所有任务共用这一个 5 分钟 Cron 触发器；回调只在对应的槽位被调用一次（每小时一次），不会更频繁。
           </p>
         </div>
       </div>

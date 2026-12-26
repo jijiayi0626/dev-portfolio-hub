@@ -7,6 +7,7 @@ import {
   loadState,
   saveJobs,
   saveState,
+  snapMinute,
   type CronJob,
 } from '../lib/cron'
 import { readCronCaches, runDueJobs } from '../lib/cron-runner'
@@ -65,7 +66,8 @@ cronRoutes.put('/jobs', async (c) => {
       id,
       name: String(raw.name || existing?.name || id).trim(),
       kind: raw.kind === 'health' || raw.kind === 'releases' ? raw.kind : 'http',
-      minute: Number.isFinite(Number(raw.minute)) ? Math.max(0, Math.min(59, Number(raw.minute))) : 0,
+      minute: snapMinute(Number.isFinite(Number(raw.minute)) ? Number(raw.minute) : existing?.minute ?? 0),
+      every: raw.every === undefined ? existing?.every ?? false : !!raw.every,
       enabled: raw.enabled === undefined ? existing?.enabled ?? true : !!raw.enabled,
       url: String(raw.url ?? existing?.url ?? '').trim(),
       method: String(raw.method || existing?.method || 'POST').toUpperCase(),

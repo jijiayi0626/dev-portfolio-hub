@@ -4,10 +4,9 @@
  * 架构：本 Worker 只挂一个 `*\/5 * * * *` 的 Cron Trigger（每个 Cloudflare 账号 5 个 Cron 配额，
  * 在这里当“一个统一入口”用）。每次触发时：
  *  1. 读取 KV `cron:jobs` 里的任务清单（内置任务 + 外部项目回调）；
- *  2. 按当前 UTC 分钟对齐，挑出这一分钟该跑的任务：
- *     - 内置 `health`：每 5 分钟一次（分钟 0）
- *     - 内置 `releases`：GitHub Release 同步（分钟 5）
- *     - 外部 `http`：跨项目回调，`minute` 精确到这一分钟才触发
+ *  2. 按 `scheduledTime` 的 UTC 分钟挑出这一分钟该跑的任务（触发器 `*\/5` 只会落在 0/5/10/.../55）：
+ *     - `every: true`（本站巡检 health、GitHub Releases 同步 releases）：每次触发都跑，即每 5 分钟一次
+ *     - 外部 `http`：跨项目回调，`minute` 是 5 的倍数，每小时的第 `minute` 分触发一次
  *  3. 逐个执行、记录耗时与结果到 KV `cron:state`，单任务失败不影响其他任务。
  */
 
