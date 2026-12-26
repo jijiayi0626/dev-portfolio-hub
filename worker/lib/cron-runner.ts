@@ -54,21 +54,22 @@ async function runReleasesJob(env: any): Promise<{ ok: boolean; summary: string 
   const projects = await dbAll<any>(env, "SELECT id, slug, repo_url FROM projects WHERE repo_url LIKE '%github.com/%'")
   let inserted = 0
   let skipped = 0
-  let failed = 0
+  const failures: { slug: string; error: string }[] = []
   for (const p of projects) {
     try {
       const r = await syncReleasesForProject(env, p)
       inserted += r.inserted
       skipped += r.skipped
-    } catch {
-      failed++
+    } catch (e: any) {
+      failures.push({ slug: p.slug, error: clip(e?.message || String(e), 120) })
     }
   }
-  const payload = { checkedAt: nowIso(), projects: projects.length, inserted, skipped, failed }
+  const failed = failures.length
+  const payload = { checkedAt: nowIso(), projects: projects.length, inserted, skipped, failed, failures: failures.slice(0, 10) }
   await env.KV.put(RELEASES_CACHE_KEY, JSON.stringify(payload), { expirationTtl: 600 })
   return {
     ok: failed === 0,
-    summary: `同步 ${projects.length} 个仓库：新增 ${inserted}，跳过 ${skipped}${failed ? `，失败 ${failed}` : ''}`,
+    summary: `同步 ${projects.length} 个仓库：新增 ${inserted}，跳过 ${skipped}${failed ? `，失败 ${failed}（${failures.slice(0, 3).map((f) => `${f.slug} ${f.error}`).join('；')}）` : ''}`,
   }
 }
 
