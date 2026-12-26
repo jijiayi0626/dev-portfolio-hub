@@ -19,6 +19,7 @@ const routes: RouteRecordRaw[] = [
       { path: 'changelogs', name: 'admin-changelogs', component: () => import('./views/admin/Changelogs.vue') },
       { path: 'assets', name: 'admin-assets', component: () => import('./views/admin/Assets.vue') },
       { path: 'health', name: 'admin-health', component: () => import('./views/admin/Health.vue') },
+      { path: 'cron', name: 'admin-cron', component: () => import('./views/admin/Cron.vue') },
       { path: 'logs', name: 'admin-logs', component: () => import('./views/admin/Logs.vue') },
       { path: 'github', name: 'admin-github', component: () => import('./views/admin/GithubManage.vue') },
       { path: 'cloudflare', name: 'admin-cf', component: () => import('./views/admin/CloudflareManage.vue') },

@@ -9,6 +9,8 @@ import githubRoutes from './routes/github'
 import aiRoutes from './routes/ai'
 import feedRoutes from './routes/feed'
 import opsRoutes from './routes/ops'
+import cronRoutes from './routes/cron'
+import { runDueJobs } from './lib/cron-runner'
 import { requireAuth, sameOriginGuard } from './lib/auth'
 
 const app = new Hono<AppEnv>()
@@ -30,6 +32,7 @@ admin.route('/', opsRoutes)
 admin.route('/cf', cfRoutes)
 admin.route('/github', githubRoutes)
 admin.route('/ai', aiRoutes)
+admin.route('/cron', cronRoutes)
 app.route('/api/admin', admin)
 
 app.notFound((c) => {
@@ -46,4 +49,24 @@ app.onError((err, c) => {
   return c.json({ code: status, message: err?.message || '服务器内部错误' }, status)
 })
 
-export default app
+/**
+ * 统一 Cron 入口：wrangler.jsonc 里只配了一个 每 5 分钟一次的 Cron 触发器。
+ * 同一分钟内按分钟对齐分派各任务（本站内置巡检 + 外部项目回调），
+ * 其他项目不用各自再占账号的 Cron 配额。
+ */
+async function handleScheduled(event: any, env: any, ctx: any) {
+  const now = event?.scheduledTime ? new Date(event.scheduledTime) : new Date()
+  ctx.waitUntil(
+    runDueJobs(env, now)
+      .then((r) => {
+        if (r.ran) console.log('[cron]', JSON.stringify({ at: r.at, due: r.due, ran: r.ran }))
+      })
+      .catch((e) => console.error('[cron] failed', e)),
+  )
+}
+
+// 注意：不能直接写 fetch: app.fetch（会丢失 Hono 实例的 this 绑定），用箭头函数转发
+export default {
+  fetch: (request: Request, env: any, ctx: any) => app.fetch(request, env, ctx),
+  scheduled: handleScheduled,
+}

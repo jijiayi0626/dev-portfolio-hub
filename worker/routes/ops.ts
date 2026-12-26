@@ -1,6 +1,7 @@
 import { Hono } from 'hono'
 import type { AppEnv } from '../env'
 import { audit, dbAll, dbFirst } from '../lib/db'
+import { collectHealthTargets, probeTargets } from '../lib/health'
 
 const admin = new Hono<AppEnv>()
 
@@ -141,72 +142,14 @@ admin.get('/health', async (c) => {
   })
 })
 
-async function probe(url: string) {
-  const started = Date.now()
-  try {
-    const res = await fetch(url, {
-      method: 'GET',
-      redirect: 'follow',
-      headers: {
-        'user-agent': 'Mozilla/5.0 (compatible; DevPortfolioHealthCheck/1.0)',
-        accept: 'text/html,application/xhtml+xml,application/json;q=0.9,*/*;q=0.8',
-      },
-      signal: AbortSignal.timeout(8000),
-    })
-    try {
-      await res.body?.cancel()
-    } catch {
-      /* 丢弃正文即可 */
-    }
-    return {
-      status: res.status,
-      ok: res.status < 400,
-      ms: Date.now() - started,
-      error: '',
-    }
-  } catch (e: any) {
-    return {
-      status: 0,
-      ok: false,
-      ms: Date.now() - started,
-      error: e?.name === 'TimeoutError' ? '请求超时' : e?.message || '无法访问',
-    }
-  }
-}
-
 /** 批量检测公开项目的演示链接与仓库链接是否可达（最多 36 个地址，并发 4） */
 admin.post('/health/links', async (c) => {
   const projects = await dbAll<any>(
     c.env,
     `SELECT id, slug, name, demo_url, repo_url FROM projects WHERE visibility = 'public' ORDER BY id ASC`,
   )
-  const targets: { project_id: number; slug: string; name: string; kind: 'demo' | 'repo'; url: string }[] = []
-  const seen = new Set<string>()
-  for (const p of projects) {
-    for (const kind of ['demo', 'repo'] as const) {
-      const url = String(p[kind === 'demo' ? 'demo_url' : 'repo_url'] || '').trim()
-      if (!/^https?:\/\//i.test(url)) continue
-      const dedupeKey = `${p.id}:${kind}:${url}`
-      if (seen.has(dedupeKey)) continue
-      seen.add(dedupeKey)
-      targets.push({ project_id: p.id, slug: p.slug, name: p.name, kind, url })
-      if (targets.length >= 36) break
-    }
-    if (targets.length >= 36) break
-  }
-
-  const results: any[] = []
-  const queue = [...targets]
-  async function worker() {
-    for (;;) {
-      const item = queue.shift()
-      if (!item) return
-      const r = await probe(item.url)
-      results.push({ ...item, ...r })
-    }
-  }
-  await Promise.all(Array.from({ length: Math.min(4, queue.length) }, () => worker()))
-  results.sort((a, b) => Number(a.ok) - Number(b.ok) || a.project_id - b.project_id)
+  const { targets, truncated } = collectHealthTargets(projects, 36)
+  const results = await probeTargets(targets)
 
   const user = c.get('user') as any
   const failing = results.filter((r) => !r.ok).length
@@ -219,7 +162,7 @@ admin.post('/health/links', async (c) => {
     data: {
       checked: results.length,
       failing,
-      truncated: targets.length >= 36,
+      truncated,
       results,
       checkedAt: new Date().toISOString(),
     },

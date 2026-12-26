@@ -463,7 +463,7 @@ function cleanReleaseTitle(name: string, version: string): string {
 
 const RELEASE_SYNC_LIMIT = 10
 
-async function syncReleasesForProject(env: any, project: { id: number; repo_url: string }) {
+export async function syncReleasesForProject(env: any, project: { id: number; repo_url: string }) {
   const m = /github\.com\/([^/]+)\/([^/?#]+)/i.exec(project.repo_url || '')
   if (!m) return { inserted: 0, skipped: 0 }
   const full = `${m[1]}/${m[2].replace(/\.git$/, '')}`

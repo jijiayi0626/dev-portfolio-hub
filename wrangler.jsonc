@@ -45,5 +45,11 @@
 
   "observability": {
     "enabled": true
+  },
+
+  // ── 统一 Cron：账号只有 5 个 Cron 配额，这里只挂一个 5 分钟触发器，
+  //    其他项目 / 内置巡检（链接检测、Releases 同步）由 worker/lib/cron-runner.ts 按分钟分派 ──
+  "triggers": {
+    "crons": ["*/5 * * * *"]
   }
 }
