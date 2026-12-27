@@ -95,6 +95,14 @@ html.theme-switching *::after {
   -webkit-backdrop-filter: none !important;
 }
 
+/* 主题切换的 View Transition：new 视图做圆形扩散揭示，旧视图作为底图静止 */
+::view-transition-old(root) {
+  animation: none;
+}
+::view-transition-new(root) {
+  animation: none;
+}
+
 ::selection {
   background: color-mix(in srgb, var(--accent) 28%, transparent);
 }

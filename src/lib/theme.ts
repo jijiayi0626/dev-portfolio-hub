@@ -4,6 +4,11 @@ const STORAGE_KEY = 'dph_theme'
 
 export type ThemeMode = 'light' | 'dark' | 'system'
 
+export interface ThemeOrigin {
+  x: number
+  y: number
+}
+
 const mode = ref<ThemeMode>('system')
 const resolved = ref<'light' | 'dark'>('dark')
 
@@ -31,14 +36,82 @@ function withInstantSwitch(fn: () => void) {
   }, 32)
 }
 
-export function apply() {
+function prefersReducedMotion(): boolean {
+  return typeof window !== 'undefined' && !!window.matchMedia?.('(prefers-reduced-motion: reduce)').matches
+}
+
+/** 从点击位置（按钮中心）取视口坐标；拿不到返回 null */
+export function originFromEvent(e: Event | MouseEvent | null | undefined): ThemeOrigin | null {
+  if (!e) return null
+  const target = (e as MouseEvent).currentTarget || (e as any).target
+  if (target && typeof (target as Element).getBoundingClientRect === 'function') {
+    const r = (target as Element).getBoundingClientRect()
+    if (r.width || r.height) return { x: r.left + r.width / 2, y: r.top + r.height / 2 }
+  }
+  const ev = e as MouseEvent
+  if (typeof ev.clientX === 'number' && typeof ev.clientY === 'number' && (ev.clientX || ev.clientY)) return { x: ev.clientX, y: ev.clientY }
+  return null
+}
+
+interface ViewTransitionLike {
+  finished: Promise<void>
+  ready: Promise<void>
+  updateCallbackDone: Promise<void>
+}
+
+/**
+ * 带 View Transition 的主题切换：新主题从触发点（按钮）向四周圆形扩散揭示。
+ * 不支持 View Transition / 用户开启「减少动态效果」/ 没有触发点时，瞬时切换（不带动画）。
+ */
+export function apply(origin?: ThemeOrigin | null) {
   const next = compute()
   if (resolved.value === next && document.documentElement.getAttribute('data-theme') === next) return
-  withInstantSwitch(() => {
-    resolved.value = next
-    document.documentElement.setAttribute('data-theme', next)
-    document.documentElement.style.colorScheme = next
-  })
+
+  const commit = () => {
+    withInstantSwitch(() => {
+      resolved.value = next
+      document.documentElement.setAttribute('data-theme', next)
+      document.documentElement.style.colorScheme = next
+    })
+  }
+
+  const startViewTransition = (document as any).startViewTransition as
+    | ((cb: () => void) => ViewTransitionLike)
+    | undefined
+
+  if (!startViewTransition || prefersReducedMotion() || !origin) {
+    commit()
+    return
+  }
+
+  const vw = window.innerWidth
+  const vh = window.innerHeight
+  const cx = Math.min(Math.max(origin.x, 0), vw)
+  const cy = Math.min(Math.max(origin.y, 0), vh)
+  // 到最远角的距离，保证扩散圆能覆盖整个视口
+  const radius = Math.hypot(Math.max(cx, vw - cx), Math.max(cy, vh - cy))
+
+  try {
+    const vt = startViewTransition(() => {
+      commit()
+    })
+    // 新快照生成后再挂动画；new 视图铺在 old 之上，用 clipPath 圆形外扩做「揭示」
+    vt.ready
+      .then(() => {
+        document.documentElement.animate(
+          { clipPath: [`circle(0px at ${cx}px ${cy}px)`, `circle(${radius}px at ${cx}px ${cy}px)`] },
+          {
+            duration: 420,
+            easing: 'cubic-bezier(0.22, 1, 0.36, 1)',
+            pseudoElement: '::view-transition-new(root)',
+          },
+        )
+      })
+      .catch(() => {})
+    vt.finished.catch(() => {})
+  } catch {
+    commit()
+  }
 }
 
 export function initTheme() {
@@ -50,14 +123,14 @@ export function initTheme() {
   })
 }
 
-export function setTheme(m: ThemeMode) {
+export function setTheme(m: ThemeMode, origin?: ThemeOrigin | null) {
   mode.value = m
   localStorage.setItem(STORAGE_KEY, m)
-  apply()
+  apply(origin)
 }
 
-export function toggleTheme() {
-  setTheme(resolved.value === 'dark' ? 'light' : 'dark')
+export function toggleTheme(origin?: ThemeOrigin | null) {
+  setTheme(resolved.value === 'dark' ? 'light' : 'dark', origin)
 }
 
 export function useTheme() {

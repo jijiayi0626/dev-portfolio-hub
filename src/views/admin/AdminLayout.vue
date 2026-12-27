@@ -27,7 +27,7 @@ import {
 } from 'lucide-vue-next'
 import { useAuthStore } from '../../stores/auth'
 import { useSiteStore } from '../../stores/site'
-import { useTheme, type ThemeMode } from '../../lib/theme'
+import { originFromEvent, useTheme, type ThemeMode } from '../../lib/theme'
 import { toast } from '../../lib/toast'
 import { paletteOpen } from '../../lib/ui'
 import CommandPalette from '../../components/CommandPalette.vue'
@@ -96,9 +96,11 @@ const themeIcon = computed(() => {
   return resolvedTheme.value === 'dark' ? Moon : Sun
 })
 
-function pickTheme(v: ThemeMode) {
-  setTheme(v)
+function pickTheme(v: ThemeMode, e?: MouseEvent) {
+  const origin = originFromEvent(e)
   themeMenu.value = false
+  // 菜单先关闭，下一帧再切换，确保扩散中心取自被点的选项
+  requestAnimationFrame(() => setTheme(v, origin))
 }
 
 async function logout() {
@@ -252,7 +254,7 @@ const userName = computed(() => auth.user?.name || 'admin')
                   :key="opt.value"
                   class="flex w-full items-center gap-2.5 rounded-[7px] px-2 py-1.5 text-left text-[13px] transition-colors"
                   :class="themeMode === opt.value ? 'bg-[var(--accent-soft)] text-[var(--accent)]' : 'text-[var(--text-2)] hover:bg-[var(--surface-2)]'"
-                  @click="pickTheme(opt.value)"
+                  @click="pickTheme(opt.value, $event)"
                 >
                   <component :is="opt.icon" :size="14" />
                   <span class="flex-1">{{ opt.label }}</span>

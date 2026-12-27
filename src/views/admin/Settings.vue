@@ -4,7 +4,7 @@ import { Save, Globe, History, Sun, Moon, Monitor, Check, ArrowRight, Palette, D
 import { api } from '../../lib/api'
 import { relativeTime } from '../../lib/format'
 import { toast, toastError } from '../../lib/toast'
-import { useTheme, type ThemeMode } from '../../lib/theme'
+import { originFromEvent, useTheme, type ThemeMode } from '../../lib/theme'
 
 const { mode: themeMode, setTheme } = useTheme()
 
@@ -107,7 +107,7 @@ async function save() {
               class="card-sub relative flex flex-col items-start gap-2 p-3.5 text-left transition-all"
               :class="themeMode === opt.value ? '!border-[var(--accent)] !bg-[var(--accent-soft)]' : 'hover:!border-[var(--border-strong)]'"
               :aria-pressed="themeMode === opt.value"
-              @click="setTheme(opt.value)"
+              @click="setTheme(opt.value, originFromEvent($event))"
             >
               <span class="flex items-center gap-2 text-[13px] font-medium" :class="themeMode === opt.value ? 'text-[var(--accent)]' : ''">
                 <component :is="opt.icon" :size="15" /> {{ opt.label }}

@@ -4,7 +4,7 @@ import { useRoute, useRouter } from 'vue-router'
 import { Github, Moon, Sun, LogIn, LayoutDashboard } from 'lucide-vue-next'
 import { useSiteStore } from '../stores/site'
 import { useAuthStore } from '../stores/auth'
-import { useTheme } from '../lib/theme'
+import { originFromEvent, useTheme } from '../lib/theme'
 
 const site = useSiteStore()
 const auth = useAuthStore()
@@ -64,7 +64,7 @@ onMounted(async () => {
         >
           <Github :size="15" />
         </a>
-        <button class="btn btn-ghost btn-sm" :title="theme === 'dark' ? '切换到浅色' : '切换到深色'" aria-label="切换主题" @click="toggleTheme">
+        <button class="btn btn-ghost btn-sm" :title="theme === 'dark' ? '切换到浅色' : '切换到深色'" aria-label="切换主题" @click="toggleTheme(originFromEvent($event))">
           <Sun v-if="theme === 'dark'" :size="15" />
           <Moon v-else :size="15" />
         </button>

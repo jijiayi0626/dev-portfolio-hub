@@ -24,7 +24,7 @@ import {
 } from 'lucide-vue-next'
 import { api } from '../lib/api'
 import { useAuthStore } from '../stores/auth'
-import { useTheme } from '../lib/theme'
+import { originFromEvent, useTheme } from '../lib/theme'
 import { toast, toastError } from '../lib/toast'
 
 const props = defineProps<{ open: boolean }>()
@@ -47,7 +47,7 @@ type Item = {
   label: string
   hint?: string
   icon: any
-  run: () => void | Promise<void>
+  run: (e?: MouseEvent) => void | Promise<void>
   tone?: string
 }
 
@@ -85,7 +85,7 @@ async function syncReleases() {
 const actions: Item[] = [
   { key: 'act-new', group: '快捷操作', label: '新建项目', hint: '打开空白项目表单', icon: Plus, run: () => go('/admin/projects/new') },
   { key: 'act-sync', group: '快捷操作', label: '同步 GitHub Releases 到更新日志', hint: '遍历已关联仓库', icon: RefreshCw, run: syncReleases },
-  { key: 'act-theme', group: '快捷操作', label: '切换浅色 / 深色主题', hint: '立即切换外观', icon: SunMoon, run: () => toggleTheme() },
+  { key: 'act-theme', group: '快捷操作', label: '切换浅色 / 深色主题', hint: '立即切换外观', icon: SunMoon, run: (e?: MouseEvent) => toggleTheme(originFromEvent(e)) },
   { key: 'act-site', group: '快捷操作', label: '打开前台首页', hint: '新窗口打开', icon: ExternalLink, run: () => window.open('/', '_blank') },
   {
     key: 'act-logout',
@@ -235,7 +235,7 @@ function onKeydown(e: KeyboardEvent) {
                   class="flex w-full items-center gap-2.5 rounded-[8px] px-2.5 py-2 text-left text-[13px] transition-colors"
                   :class="index === activeIndex ? 'bg-[var(--accent-soft)] text-[var(--text)]' : 'text-[var(--text-2)] hover:bg-[var(--surface-2)]'"
                   @mouseenter="activeIndex = index"
-                  @click="close(); item.run()"
+                  @click="close(); item.run($event)"
                 >
                   <span
                     class="flex h-7 w-7 shrink-0 items-center justify-center rounded-[6px] border border-[var(--border)] bg-[var(--surface-2)]"
