@@ -19,6 +19,9 @@ import { api } from '../../lib/api'
 import { formatBytes, formatDate, relativeTime, statusLabel } from '../../lib/format'
 import { toastError } from '../../lib/toast'
 import { openPalette } from '../../lib/ui'
+import { useI18n } from '../../lib/i18n'
+
+const { t } = useI18n()
 
 const loading = ref(true)
 const data = ref<any>(null)
@@ -27,7 +30,7 @@ onMounted(async () => {
   try {
     data.value = await api('/api/admin/overview')
   } catch (e) {
-    toastError(e, '读取概览失败')
+    toastError(e, t('读取概览失败'))
   } finally {
     loading.value = false
   }
@@ -38,36 +41,36 @@ const stats = computed(() => data.value?.stats || { total: 0, public: 0, private
 const cards = computed(() => [
   {
     key: 'total',
-    label: '项目总数',
+    label: t('项目总数'),
     value: stats.value.total,
-    sub: `公开 ${stats.value.public} · 私有 ${stats.value.private} · Fork ${stats.value.fork ?? 0}`,
+    sub: t('公开 {n} · 私有 {n2} · Fork {n3}', { n: stats.value.public, n2: stats.value.private, n3: stats.value.fork ?? 0 }),
     icon: FolderGit2,
     color: 'var(--accent)',
     to: '/admin/projects',
   },
   {
     key: 'changelogs',
-    label: '更新日志',
+    label: t('更新日志'),
     value: stats.value.changelogs,
-    sub: '跨项目累计条目',
+    sub: t('跨项目累计条目'),
     icon: History,
     color: 'var(--info)',
     to: '/admin/changelogs',
   },
   {
     key: 'assets',
-    label: '媒体文件',
+    label: t('媒体文件'),
     value: stats.value.assets,
-    sub: `占用 ${formatBytes(stats.value.assetBytes)}`,
+    sub: t('占用 {size}', { size: formatBytes(stats.value.assetBytes) }),
     icon: ImageIcon,
     color: 'var(--purple)',
     to: '/admin/assets',
   },
   {
     key: 'pinned',
-    label: '置顶项目',
+    label: t('置顶项目'),
     value: stats.value.pinned,
-    sub: `累计 ${stats.value.audit} 条操作记录`,
+    sub: t('累计 {n} 条操作记录', { n: stats.value.audit }),
     icon: Pin,
     color: 'var(--ok)',
     to: '/admin/projects',
@@ -86,11 +89,11 @@ const statusTotal = computed(() => (data.value?.statusDist || []).reduce((s: num
 const maxTech = computed(() => Math.max(1, ...((data.value?.topTech || []).map((t: any) => t.count) as number[])))
 
 const quickLinks = [
-  { to: '/admin/github', label: 'GitHub 管理', desc: '仓库、贡献与组织', icon: Github, color: 'var(--text)' },
-  { to: '/admin/cloudflare', label: 'Cloudflare', desc: 'Workers、Pages、DNS', icon: Cloud, color: 'var(--accent)' },
-  { to: '/admin/ai', label: 'MCP 与 AI', desc: '模型配置与工具', icon: Sparkles, color: 'var(--purple)' },
-  { to: '/admin/assets', label: '媒体库', desc: 'R2 图片资源', icon: ImageIcon, color: 'var(--info)' },
-  { to: '/admin/health', label: '项目巡检', desc: '完整度与链接检测', icon: ShieldCheck, color: 'var(--warn)' },
+  { to: '/admin/github', label: t('GitHub 管理'), desc: t('仓库、贡献与组织'), icon: Github, color: 'var(--text)' },
+  { to: '/admin/cloudflare', label: 'Cloudflare', desc: t('Worker/Pages/DNS 总览'), icon: Cloud, color: 'var(--accent)' },
+  { to: '/admin/ai', label: t('MCP 与 AI'), desc: t('模型配置与工具'), icon: Sparkles, color: 'var(--purple)' },
+  { to: '/admin/assets', label: t('媒体库'), desc: t('R2 图片资源'), icon: ImageIcon, color: 'var(--info)' },
+  { to: '/admin/health', label: t('项目巡检'), desc: t('完整度与链接检测'), icon: ShieldCheck, color: 'var(--warn)' },
 ]
 
 </script>
@@ -99,12 +102,12 @@ const quickLinks = [
   <div class="space-y-5">
     <div class="flex flex-wrap items-end justify-between gap-3">
       <div>
-        <h1 class="text-[22px] font-semibold tracking-tight">概览</h1>
-        <p class="mt-1 text-[13px] text-[var(--muted)]">项目、内容与外部资源的整体状态</p>
+        <h1 class="text-[22px] font-semibold tracking-tight">{{ t('概览') }}</h1>
+        <p class="mt-1 text-[13px] text-[var(--muted)]">{{ t('项目、内容与外部资源的整体状态') }}</p>
       </div>
       <div class="flex flex-wrap gap-2">
-        <button class="btn" @click="openPalette"><Command :size="14" /> 命令面板 <span class="kbd ml-1">⌘K</span></button>
-        <RouterLink to="/admin/projects/new" class="btn btn-primary"><Plus :size="14" /> 新建项目</RouterLink>
+        <button class="btn" @click="openPalette"><Command :size="14" /> {{ t('命令面板') }} <span class="kbd ml-1">⌘K</span></button>
+        <RouterLink to="/admin/projects/new" class="btn btn-primary"><Plus :size="14" /> {{ t('新建项目') }}</RouterLink>
       </div>
     </div>
 
@@ -135,8 +138,8 @@ const quickLinks = [
     <div class="grid items-start gap-4 lg:grid-cols-2">
       <div class="card p-5">
         <div class="mb-4 flex items-center justify-between">
-          <h2 class="text-[13px] font-semibold">项目状态分布</h2>
-          <span class="mono text-[11px] text-[var(--muted)]">{{ statusTotal }} 个项目</span>
+          <h2 class="text-[13px] font-semibold">{{ t('项目状态分布') }}</h2>
+          <span class="mono text-[11px] text-[var(--muted)]">{{ t('{n} 个项目', { n: statusTotal }) }}</span>
         </div>
         <div v-if="loading" class="h-2.5 animate-pulse rounded-full bg-[var(--surface-2)]" />
         <template v-else>
@@ -161,8 +164,8 @@ const quickLinks = [
 
       <div class="card p-5">
         <div class="mb-4 flex items-center justify-between">
-          <h2 class="text-[13px] font-semibold">技术栈 Top</h2>
-          <span class="mono text-[11px] text-[var(--muted)]">按项目数</span>
+          <h2 class="text-[13px] font-semibold">{{ t('技术栈 Top') }}</h2>
+          <span class="mono text-[11px] text-[var(--muted)]">{{ t('按项目数') }}</span>
         </div>
         <div v-if="loading" class="space-y-3">
           <div v-for="i in 4" :key="i" class="h-4 animate-pulse rounded bg-[var(--surface-2)]" />
@@ -176,7 +179,7 @@ const quickLinks = [
             <span class="mono w-5 text-right text-[11px] text-[var(--muted)]">{{ t.count }}</span>
           </div>
         </div>
-        <div v-else class="py-6 text-center text-[12px] text-[var(--muted)]">还没有技术栈标签</div>
+        <div v-else class="py-6 text-center text-[12px] text-[var(--muted)]">{{ t('还没有技术栈标签') }}</div>
       </div>
     </div>
 
@@ -185,13 +188,13 @@ const quickLinks = [
       <div class="space-y-4">
         <div class="card overflow-hidden">
           <div class="flex items-center justify-between border-b border-[var(--border)] px-4 py-3">
-            <h2 class="text-[13px] font-semibold">最近更新的项目</h2>
-            <RouterLink to="/admin/projects" class="inline-flex items-center gap-1 text-[12px] text-[var(--accent)] hover:underline">全部项目 <ArrowRight :size="12" /></RouterLink>
+            <h2 class="text-[13px] font-semibold">{{ t('最近更新的项目') }}</h2>
+            <RouterLink to="/admin/projects" class="inline-flex items-center gap-1 text-[12px] text-[var(--accent)] hover:underline">{{ t('全部项目') }} <ArrowRight :size="12" /></RouterLink>
           </div>
-          <div v-if="loading" class="p-6 text-[13px] text-[var(--muted)]">加载中…</div>
+          <div v-if="loading" class="p-6 text-[13px] text-[var(--muted)]">{{ t('加载中…') }}</div>
           <div v-else class="overflow-x-auto">
             <table class="table">
-              <thead><tr><th>项目</th><th>可见性</th><th>状态</th><th>更新时间</th></tr></thead>
+              <thead><tr><th>{{ t('项目') }}</th><th>{{ t('可见性') }}</th><th>{{ t('状态') }}</th><th>{{ t('更新时间') }}</th></tr></thead>
               <tbody>
                 <tr v-for="p in data?.recentProjects || []" :key="p.id">
                   <td>
@@ -199,12 +202,12 @@ const quickLinks = [
                     <div class="mono text-[11px] text-[var(--muted)]">/{{ p.slug }}</div>
                   </td>
                   <td>
-                    <span class="pill" :class="p.visibility === 'public' ? 'pill-active' : 'pill-experiment'">{{ p.visibility === 'public' ? '公开' : '私有' }}</span>
+                    <span class="pill" :class="p.visibility === 'public' ? 'pill-active' : 'pill-experiment'">{{ p.visibility === 'public' ? t('公开') : t('私有') }}</span>
                   </td>
                   <td class="text-[12px] text-[var(--text-2)]">{{ statusLabel(p.status) }}</td>
                   <td class="whitespace-nowrap text-[12px] text-[var(--muted)]">{{ relativeTime(p.updated_at) }}</td>
                 </tr>
-                <tr v-if="!(data?.recentProjects || []).length"><td colspan="4" class="py-8 text-center text-[13px] text-[var(--muted)]">还没有项目，去新建一个吧。</td></tr>
+                <tr v-if="!(data?.recentProjects || []).length"><td colspan="4" class="py-8 text-center text-[13px] text-[var(--muted)]">{{ t('还没有项目，去新建一个吧。') }}</td></tr>
               </tbody>
             </table>
           </div>
@@ -214,16 +217,16 @@ const quickLinks = [
           <div class="flex items-center justify-between border-b border-[var(--border)] px-4 py-3">
             <div class="flex items-center gap-2">
               <History :size="14" class="text-[var(--muted)]" />
-              <h2 class="text-[13px] font-semibold">最近更新日志</h2>
+              <h2 class="text-[13px] font-semibold">{{ t('最近更新日志') }}</h2>
             </div>
-            <RouterLink to="/admin/changelogs" class="inline-flex items-center gap-1 text-[12px] text-[var(--accent)] hover:underline">全部日志 <ArrowRight :size="12" /></RouterLink>
+            <RouterLink to="/admin/changelogs" class="inline-flex items-center gap-1 text-[12px] text-[var(--accent)] hover:underline">{{ t('全部日志') }} <ArrowRight :size="12" /></RouterLink>
           </div>
           <ul v-if="(data?.recentLogs || []).length" class="divide-y divide-[var(--border)]">
             <li v-for="l in data.recentLogs" :key="l.id" class="flex items-start gap-3 px-4 py-3">
               <span class="mono w-[86px] shrink-0 pt-0.5 text-[11px] text-[var(--muted)]">{{ formatDate(l.released_at) }}</span>
               <div class="min-w-0 flex-1">
                 <div class="flex flex-wrap items-center gap-2">
-                  <span class="text-[13px] font-medium">{{ l.title || l.version || '更新' }}</span>
+                  <span class="text-[13px] font-medium">{{ l.title || l.version || t('更新') }}</span>
                   <span v-if="l.version" class="tag">{{ l.version }}</span>
                 </div>
                 <p class="mt-1 line-clamp-2 text-[12px] leading-relaxed text-[var(--muted)]">{{ l.content }}</p>
@@ -231,7 +234,7 @@ const quickLinks = [
               </div>
             </li>
           </ul>
-          <div v-else class="px-4 py-8 text-center text-[13px] text-[var(--muted)]">还没有更新日志</div>
+          <div v-else class="px-4 py-8 text-center text-[13px] text-[var(--muted)]">{{ t('还没有更新日志') }}</div>
         </div>
       </div>
 
@@ -240,9 +243,9 @@ const quickLinks = [
           <div class="flex items-center justify-between border-b border-[var(--border)] px-4 py-3">
             <div class="flex items-center gap-2">
               <ScrollText :size="14" class="text-[var(--muted)]" />
-              <h2 class="text-[13px] font-semibold">最近操作</h2>
+              <h2 class="text-[13px] font-semibold">{{ t('最近操作') }}</h2>
             </div>
-            <RouterLink to="/admin/logs" class="inline-flex items-center gap-1 text-[12px] text-[var(--accent)] hover:underline">查看日志 <ArrowRight :size="12" /></RouterLink>
+            <RouterLink to="/admin/logs" class="inline-flex items-center gap-1 text-[12px] text-[var(--accent)] hover:underline">{{ t('查看日志') }} <ArrowRight :size="12" /></RouterLink>
           </div>
           <ul class="max-h-[320px] divide-y divide-[var(--border)] overflow-auto">
             <li v-for="l in data?.recentAudit || []" :key="l.id" class="flex items-start gap-2.5 px-4 py-2.5">
@@ -252,13 +255,13 @@ const quickLinks = [
                 <div class="truncate text-[11px] text-[var(--muted)]">{{ l.actor }} · {{ relativeTime(l.created_at) }}</div>
               </div>
             </li>
-            <li v-if="!(data?.recentAudit || []).length" class="px-4 py-8 text-center text-[13px] text-[var(--muted)]">暂无记录</li>
+            <li v-if="!(data?.recentAudit || []).length" class="px-4 py-8 text-center text-[13px] text-[var(--muted)]">{{ t('暂无记录') }}</li>
           </ul>
         </div>
 
         <div class="card overflow-hidden">
           <div class="border-b border-[var(--border)] px-4 py-3">
-            <h2 class="text-[13px] font-semibold">快捷入口</h2>
+            <h2 class="text-[13px] font-semibold">{{ t('快捷入口') }}</h2>
           </div>
           <div class="grid grid-cols-2 gap-2 p-3">
             <RouterLink

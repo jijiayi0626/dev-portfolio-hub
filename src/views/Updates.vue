@@ -5,8 +5,10 @@ import { api } from '../lib/api'
 import { renderMarkdown } from '../lib/markdown'
 import { formatDate } from '../lib/format'
 import { useSiteStore } from '../stores/site'
+import { useI18n } from '../lib/i18n'
 
 const site = useSiteStore()
+const { t, lang } = useI18n()
 const loading = ref(true)
 const loadingMore = ref(false)
 const error = ref('')
@@ -29,7 +31,7 @@ async function load(offset = 0) {
     total.value = data.total
     hasMore.value = data.hasMore
   } catch (e: any) {
-    error.value = e.message || '加载失败'
+    error.value = e.message || t('加载失败')
   } finally {
     loading.value = false
     loadingMore.value = false
@@ -44,7 +46,7 @@ onMounted(() => {
 const years = computed(() => {
   const groups: { year: string; items: any[] }[] = []
   for (const l of list.value) {
-    const y = String(l.released_at || '').slice(0, 4) || '未知'
+    const y = String(l.released_at || '').slice(0, 4) || t('未知')
     let g = groups.find((x) => x.year === y)
     if (!g) {
       g = { year: y, items: [] }
@@ -77,13 +79,13 @@ function toggle(id: number) {
       </div>
       <div class="mt-8 flex flex-col gap-5 lg:flex-row lg:items-end lg:justify-between">
         <div>
-          <h1 class="display text-[36px] sm:text-[48px]">更新动态</h1>
+          <h1 class="display text-[36px] sm:text-[48px]">{{ t('更新动态') }}</h1>
           <p class="mt-4 max-w-2xl text-[14px] leading-[1.85] text-[var(--text-2)]">
-            所有公开项目的版本记录，按时间倒序汇总。点项目名可以回到它的详情页。
+            {{ t('所有公开项目的版本记录，按时间倒序汇总。点项目名可以回到它的详情页。') }}
           </p>
         </div>
         <p class="mono text-[11px] uppercase tracking-[0.12em] text-[var(--muted)]">
-          {{ loading ? '加载中' : `共 ${total} 条` }}
+          {{ loading ? t('加载中') : t('共 {n} 条', { n: total }) }}
         </p>
       </div>
     </section>
@@ -101,13 +103,13 @@ function toggle(id: number) {
       <!-- 错误态 -->
       <div v-else-if="error" class="border border-dashed border-[var(--border-strong)] px-6 py-14 text-center">
         <p class="text-[14px] font-medium">{{ error }}</p>
-        <button class="btn btn-sm mt-4" @click="load(0)">重试</button>
+        <button class="btn btn-sm mt-4" @click="load(0)">{{ t('重试') }}</button>
       </div>
 
       <!-- 空态 -->
       <div v-else-if="!list.length" class="flex flex-col items-center gap-3 border border-dashed border-[var(--border-strong)] px-6 py-16 text-center text-[13px] text-[var(--muted)]">
         <History :size="24" class="text-[var(--border-strong)]" />
-        <p>还没有公开的更新记录。</p>
+        <p>{{ t('还没有公开的更新记录。') }}</p>
       </div>
 
       <template v-else>
@@ -132,7 +134,7 @@ function toggle(id: number) {
                   >
                     {{ l.project_name }}
                   </RouterLink>
-                  <h2 class="text-[14.5px] font-semibold tracking-tight">{{ l.title || `发布 ${l.version}` }}</h2>
+                  <h2 class="text-[14.5px] font-semibold tracking-tight">{{ l.title || (l.version ? (lang === 'en' ? `Release ${l.version}` : `发布 ${l.version}`) : t('发布')) }}</h2>
                 </div>
                 <template v-if="l.content">
                   <div
@@ -145,7 +147,7 @@ function toggle(id: number) {
                     class="mt-1.5 block w-fit text-[11.5px] font-medium text-[var(--accent)] hover:underline"
                     @click="toggle(l.id)"
                   >
-                    {{ expanded.has(l.id) ? '收起' : '展开全文' }}
+                    {{ expanded.has(l.id) ? t('收起') : t('展开全文') }}
                   </button>
                 </template>
               </div>
@@ -155,7 +157,7 @@ function toggle(id: number) {
 
         <div v-if="hasMore" class="mt-6 flex justify-center">
           <button class="btn" :disabled="loadingMore" @click="load(list.length)">
-            {{ loadingMore ? '加载中…' : '加载更早的动态' }}
+            {{ loadingMore ? t('加载中…') : t('加载更早的动态') }}
           </button>
         </div>
       </template>

@@ -1,3 +1,5 @@
+import { lang, t } from './i18n'
+
 export const STATUS_LABELS: Record<string, string> = {
   active: '活跃开发',
   maintaining: '维护中',
@@ -13,7 +15,8 @@ export const STATUS_OPTIONS = [
 ]
 
 export function statusLabel(s: string) {
-  return STATUS_LABELS[s] || s
+  const zh = STATUS_LABELS[s]
+  return zh ? t(zh) : s
 }
 
 export function formatDate(input?: string | null) {
@@ -32,15 +35,16 @@ export function relativeTime(input?: string | null) {
   if (isNaN(d.getTime())) return input
   const diff = Date.now() - d.getTime()
   const mins = Math.floor(diff / 60000)
-  if (mins < 1) return '刚刚'
-  if (mins < 60) return `${mins} 分钟前`
+  const en = lang.value === 'en'
+  if (mins < 1) return en ? 'just now' : '刚刚'
+  if (mins < 60) return en ? `${mins}m ago` : `${mins} 分钟前`
   const hours = Math.floor(mins / 60)
-  if (hours < 24) return `${hours} 小时前`
+  if (hours < 24) return en ? `${hours}h ago` : `${hours} 小时前`
   const days = Math.floor(hours / 24)
-  if (days < 30) return `${days} 天前`
+  if (days < 30) return en ? `${days}d ago` : `${days} 天前`
   const months = Math.floor(days / 30)
-  if (months < 12) return `${months} 个月前`
-  return `${Math.floor(days / 365)} 年前`
+  if (months < 12) return en ? `${months}mo ago` : `${months} 个月前`
+  return en ? `${Math.floor(days / 365)}y ago` : `${Math.floor(days / 365)} 年前`
 }
 
 export function compactNumber(n: number | undefined | null) {
@@ -73,7 +77,8 @@ export const CATEGORY_OPTIONS = [
 ]
 
 export function categoryLabel(v?: string | null) {
-  return CATEGORY_OPTIONS.find((c) => c.value === v)?.label || ''
+  const zh = CATEGORY_OPTIONS.find((c) => c.value === v)?.label || ''
+  return zh ? t(zh) : ''
 }
 
 /** 填写了上游仓库地址即为 Fork 二开项目 */

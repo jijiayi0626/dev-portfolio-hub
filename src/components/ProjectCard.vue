@@ -2,8 +2,10 @@
 import { computed } from 'vue'
 import { ArrowUpRight, GitFork, Star } from 'lucide-vue-next'
 import { categoryLabel, gradientFor, isForkProject, relativeTime, statusLabel, upstreamName } from '../lib/format'
+import { useI18n } from '../lib/i18n'
 
 const props = defineProps<{ project: any; index?: number }>()
+const { t } = useI18n()
 
 const cover = computed(() => props.project.cover_image || '')
 const backdrop = computed(() => gradientFor(props.project.slug || props.project.name))
@@ -53,7 +55,7 @@ const statusColor = computed(() => {
         v-if="project.pinned"
         class="absolute left-0 top-0 rounded-br-[8px] bg-[var(--accent)] px-2 py-1 font-mono text-[10px] font-medium uppercase tracking-[0.1em] text-[var(--accent-ink)]"
       >
-        置顶
+        {{ t('置顶') }}
       </span>
 
       <span class="absolute right-3 top-3 flex h-7 w-7 items-center justify-center rounded-[6px] border border-white/15 bg-black/45 text-white opacity-0 backdrop-blur-sm transition-opacity duration-200 group-hover:opacity-100 group-focus-visible:opacity-100">
@@ -71,13 +73,13 @@ const statusColor = computed(() => {
         <span
           v-if="isForkProject(project)"
           class="tag shrink-0 !gap-1 !px-1.5 !py-0 !text-[10px]"
-          :title="`Fork 自 ${upstreamName(project.upstream_repo)}，二次开发`"
+          :title="`${t('本项目 Fork 自')} ${upstreamName(project.upstream_repo)}${t('，在其基础上二次开发')}`"
         >
           <GitFork :size="9" /> Fork
         </span>
       </div>
       <p class="mt-1.5 line-clamp-2 pl-[26px] text-[13px] leading-[1.7] text-[var(--muted)]">
-        {{ project.summary || project.excerpt || '暂无简介' }}
+        {{ project.summary || project.excerpt || t('暂无简介') }}
       </p>
 
       <div class="mt-3 flex flex-wrap gap-1.5 pl-[26px]">

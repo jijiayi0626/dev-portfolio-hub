@@ -1,6 +1,8 @@
 <script setup lang="ts">
 import { useSiteStore } from '../stores/site'
+import { useI18n } from '../lib/i18n'
 const site = useSiteStore()
+const { t } = useI18n()
 const year = new Date().getFullYear()
 </script>
 
@@ -16,12 +18,12 @@ const year = new Date().getFullYear()
             {{ site.settings.site_footer || 'Built with Vue 3 + Hono on Cloudflare Workers' }}
           </p>
         </div>
-        <nav class="flex flex-wrap items-center gap-x-5 gap-y-2 text-[12px] text-[var(--muted)]" aria-label="页脚导航">
+        <nav class="flex flex-wrap items-center gap-x-5 gap-y-2 text-[12px] text-[var(--muted)]" :aria-label="t('页脚导航')">
           <a v-if="site.settings.social_github" :href="site.settings.social_github" target="_blank" rel="noopener" class="transition-colors hover:text-[var(--text)]">GitHub</a>
           <a v-if="site.settings.social_email" :href="`mailto:${site.settings.social_email}`" class="transition-colors hover:text-[var(--text)]">Email</a>
           <a href="/rss.xml" target="_blank" rel="noopener" class="transition-colors hover:text-[var(--text)]">RSS</a>
           <a href="/sitemap.xml" target="_blank" rel="noopener" class="transition-colors hover:text-[var(--text)]">Sitemap</a>
-          <RouterLink to="/login" class="transition-colors hover:text-[var(--text)]">后台登录</RouterLink>
+          <RouterLink to="/login" class="transition-colors hover:text-[var(--text)]">{{ t('后台登录') }}</RouterLink>
         </nav>
       </div>
     </div>

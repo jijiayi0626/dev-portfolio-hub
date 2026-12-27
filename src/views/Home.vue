@@ -5,8 +5,10 @@ import { api } from '../lib/api'
 import { useSiteStore } from '../stores/site'
 import ProjectCard from '../components/ProjectCard.vue'
 import { CATEGORY_OPTIONS, STATUS_OPTIONS, isForkProject } from '../lib/format'
+import { useI18n } from '../lib/i18n'
 
 const site = useSiteStore()
+const { t, lang } = useI18n()
 const loading = ref(true)
 const projects = ref<any[]>([])
 const q = ref('')
@@ -63,11 +65,11 @@ const filtered = computed(() => {
 })
 
 const statusTabs = computed(() => {
-  const tabs = [{ value: '', label: '全部', count: baseFiltered.value.length }]
+  const tabs: { value: string; label: string; count: number }[] = [{ value: '', label: t('全部'), count: baseFiltered.value.length }]
   for (const s of STATUS_OPTIONS) {
     tabs.push({
       value: s.value,
-      label: s.label,
+      label: t(s.label),
       count: baseFiltered.value.filter((p) => p.status === s.value).length,
     })
   }
@@ -78,9 +80,9 @@ const sourceOptions = computed(() => {
   const total = preFiltered.value.length
   const forks = preFiltered.value.filter(isForkProject).length
   return [
-    { value: '', label: '全部', count: total },
-    { value: 'original', label: '原创', count: total - forks },
-    { value: 'fork', label: 'Fork 二开', count: forks },
+    { value: '', label: t('全部'), count: total },
+    { value: 'original', label: t('原创'), count: total - forks },
+    { value: 'fork', label: t('Fork 二开'), count: forks },
   ]
 })
 
@@ -113,12 +115,12 @@ function clearFilters() {
           <span class="inline-block h-1.5 w-1.5 rounded-full bg-[var(--accent)]" aria-hidden="true" />
           {{ site.settings.site_name || 'Dev Portfolio' }} — Index
         </span>
-        <span class="hidden sm:inline">Issue {{ year }} / 持续更新</span>
+        <span class="hidden sm:inline">Issue {{ year }} / {{ t('持续更新') }}</span>
       </div>
 
       <div class="mt-8 grid gap-8 lg:grid-cols-12 lg:gap-10">
         <h1 class="display reveal text-[38px] sm:text-[54px] lg:col-span-8 lg:text-[64px]">
-          {{ site.settings.site_tagline || '把做过的项目，认真摆出来。' }}
+          {{ site.settings.site_tagline || (lang === 'en' ? 'Putting my projects on display, properly.' : '把做过的项目，认真摆出来。') }}
         </h1>
 
         <div class="reveal self-end lg:col-span-4 lg:border-l lg:border-[var(--border)] lg:pl-8" style="--i: 2">
@@ -139,7 +141,7 @@ function clearFilters() {
             </a>
             <span class="h-3 w-px bg-[var(--border-strong)]" aria-hidden="true" />
             <RouterLink to="/about" class="text-[var(--muted)] underline-offset-4 transition-colors hover:text-[var(--text)] hover:underline">
-              关于这个站
+              {{ t('关于这个站') }}
             </RouterLink>
           </div>
         </div>
@@ -148,19 +150,19 @@ function clearFilters() {
       <!-- 数据行：编辑式账目，区分原创与 Fork 二开 -->
       <dl class="mt-12 grid grid-cols-2 border-t border-[var(--border)] sm:grid-cols-4">
         <div class="py-5 pr-4 sm:pr-8">
-          <dt class="eyebrow flex items-center gap-1.5"><FolderGit2 :size="11" /> 公开展示</dt>
+          <dt class="eyebrow flex items-center gap-1.5"><FolderGit2 :size="11" /> {{ t('公开展示') }}</dt>
           <dd class="mono mt-2 text-[30px] font-medium leading-none tracking-tight sm:text-[36px]">{{ stats.total }}</dd>
         </div>
         <div class="border-l border-[var(--border)] py-5 pl-4 pr-4 sm:pl-8">
-          <dt class="eyebrow">原创项目</dt>
+          <dt class="eyebrow">{{ t('原创项目') }}</dt>
           <dd class="mono mt-2 text-[30px] font-medium leading-none tracking-tight sm:text-[36px]">{{ stats.original }}</dd>
         </div>
         <div class="border-t border-[var(--border)] py-5 pr-4 sm:border-l sm:border-t-0 sm:pl-8">
-          <dt class="eyebrow flex items-center gap-1.5"><GitFork :size="11" /> Fork 二开</dt>
+          <dt class="eyebrow flex items-center gap-1.5"><GitFork :size="11" /> {{ t('Fork 二开') }}</dt>
           <dd class="mono mt-2 text-[30px] font-medium leading-none tracking-tight sm:text-[36px]">{{ stats.fork }}</dd>
         </div>
         <div class="border-l border-t border-[var(--border)] py-5 pl-4 sm:border-t-0 sm:pl-8">
-          <dt class="eyebrow flex items-center gap-1.5"><Star :size="11" /> 累计 Star</dt>
+          <dt class="eyebrow flex items-center gap-1.5"><Star :size="11" /> {{ t('累计 Star') }}</dt>
           <dd class="mono mt-2 text-[30px] font-medium leading-none tracking-tight sm:text-[36px]">{{ stats.stars }}</dd>
         </div>
       </dl>
@@ -170,16 +172,16 @@ function clearFilters() {
     <section class="pt-10">
       <div class="flex items-end justify-between gap-4 border-b border-[var(--border)] pb-4">
         <h2 class="display text-[22px] sm:text-[26px]">
-          <span class="mono mr-2 align-middle text-[12px] font-normal text-[var(--accent)]">01</span>项目索引
+          <span class="mono mr-2 align-middle text-[12px] font-normal text-[var(--accent)]">01</span>{{ t('项目索引') }}
         </h2>
         <p class="mono text-[11px] uppercase tracking-[0.1em] text-[var(--muted)]">
-          {{ filtered.length }} / {{ projects.length }} 项
+          {{ filtered.length }} / {{ projects.length }} {{ t('项') }}
         </p>
       </div>
 
       <!-- 筛选：状态用下划线标签，搜索与技术用方角输入 -->
       <div class="flex flex-col gap-4 py-5 md:flex-row md:items-center md:justify-between">
-        <div class="flex flex-wrap items-center gap-x-5 gap-y-1" role="tablist" aria-label="按状态筛选">
+        <div class="flex flex-wrap items-center gap-x-5 gap-y-1" role="tablist" :aria-label="t('按状态筛选')">
           <button
             v-for="tab in statusTabs"
             :key="tab.value || 'all'"
@@ -205,19 +207,19 @@ function clearFilters() {
             <input
               v-model="q"
               class="input !py-2 !pl-9 !text-[13px]"
-              placeholder="搜索项目、简介或技术…"
-              aria-label="搜索项目"
+              :placeholder="t('搜索项目、简介或技术…')"
+              :aria-label="t('搜索项目')"
             />
           </div>
-          <select v-model="tech" class="select !w-[132px] !py-2" aria-label="按技术栈筛选">
-            <option value="">全部技术</option>
+          <select v-model="tech" class="select !w-[132px] !py-2" :aria-label="t('按技术栈筛选')">
+            <option value="">{{ t('全部技术') }}</option>
             <option v-for="t in allTechs" :key="t" :value="t">{{ t }}</option>
           </select>
           <button
             v-if="hasFilter"
             class="btn btn-ghost btn-sm !px-2"
-            aria-label="清空筛选"
-            title="清空筛选"
+            :aria-label="t('清空筛选')"
+            :title="t('清空筛选')"
             @click="clearFilters"
           >
             <X :size="14" />
@@ -227,11 +229,11 @@ function clearFilters() {
 
       <!-- 第二行：分类 + 原创 / Fork 来源切换 -->
       <div class="-mt-1 flex flex-wrap items-center gap-2.5 pb-5">
-        <select v-model="category" class="select !w-[140px] !py-1.5 !text-[12.5px]" aria-label="按分类筛选">
-          <option value="">全部分类</option>
+        <select v-model="category" class="select !w-[140px] !py-1.5 !text-[12.5px]" :aria-label="t('按分类筛选')">
+          <option value="">{{ t('全部分类') }}</option>
           <option v-for="c in allCategories" :key="c.value" :value="c.value">{{ c.label }}</option>
         </select>
-        <div class="inline-flex items-center rounded-[8px] border border-[var(--border)] bg-[var(--surface)] p-0.5" role="group" aria-label="按来源筛选">
+        <div class="inline-flex items-center rounded-[8px] border border-[var(--border)] bg-[var(--surface)] p-0.5" role="group" :aria-label="t('按来源筛选')">
           <button
             v-for="opt in sourceOptions"
             :key="opt.value || 'all'"
@@ -244,7 +246,7 @@ function clearFilters() {
             <span class="mono text-[10px] opacity-70">{{ opt.count }}</span>
           </button>
         </div>
-        <p v-if="source === 'fork'" class="text-[12px] text-[var(--muted)]">Fork 项目指在原开源项目基础上二次开发，卡片与详情页会标注上游仓库。</p>
+        <p v-if="source === 'fork'" class="text-[12px] text-[var(--muted)]">{{ t('Fork 项目指在原开源项目基础上二次开发，卡片与详情页会标注上游仓库。') }}</p>
       </div>
 
       <!-- 列表 -->
@@ -262,8 +264,8 @@ function clearFilters() {
 
       <div v-else class="flex flex-col items-center gap-3 border border-dashed border-[var(--border-strong)] px-6 py-16 text-center text-[13px] text-[var(--muted)]">
         <FolderGit2 :size="24" class="text-[var(--border-strong)]" />
-        <p>没有匹配的项目，换个关键词试试。</p>
-        <button class="btn btn-sm mt-1" @click="clearFilters">清空筛选</button>
+        <p>{{ t('没有匹配的项目，换个关键词试试。') }}</p>
+        <button class="btn btn-sm mt-1" @click="clearFilters">{{ t('清空筛选') }}</button>
       </div>
     </section>
   </div>

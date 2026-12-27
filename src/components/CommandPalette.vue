@@ -25,6 +25,7 @@ import {
 import { api } from '../lib/api'
 import { useAuthStore } from '../stores/auth'
 import { originFromEvent, useTheme } from '../lib/theme'
+import { useI18n } from '../lib/i18n'
 import { toast, toastError } from '../lib/toast'
 
 const props = defineProps<{ open: boolean }>()
@@ -33,6 +34,7 @@ const emit = defineEmits<{ (e: 'update:open', value: boolean): void }>()
 const router = useRouter()
 const auth = useAuthStore()
 const { toggleTheme } = useTheme()
+const { t, lang } = useI18n()
 
 const q = ref('')
 const activeIndex = ref(0)
@@ -76,9 +78,9 @@ async function syncReleases() {
       '/api/admin/github/sync-releases',
       { method: 'POST', body: JSON.stringify({}) },
     )
-    toast(`检查 ${res.projects} 个仓库：新增 ${res.inserted} 条，跳过 ${res.skipped} 条`, 'success')
+    toast(lang.value === 'en' ? `Checked ${res.projects} repos: ${res.inserted} added, ${res.skipped} skipped` : `检查 ${res.projects} 个仓库：新增 ${res.inserted} 条，跳过 ${res.skipped} 条`, 'success')
   } catch (e) {
-    toastError(e, '同步更新日志失败')
+    toastError(e, t('同步更新日志失败'))
   }
 }
 
@@ -95,7 +97,7 @@ const actions: Item[] = [
     icon: LogOut,
     run: async () => {
       await auth.logout()
-      toast('已退出登录', 'success')
+      toast(t('已退出登录'), 'success')
       router.push('/login')
     },
   },
@@ -119,7 +121,7 @@ const items = computed<Item[]>(() => {
   const kw = q.value.trim().toLowerCase()
   const match = (s: string) => !kw || s.toLowerCase().includes(kw)
   const result: Item[] = []
-  const pageItems = pages.filter((p) => match(`${p.label} ${p.hint || ''}`))
+  const pageItems = pages.filter((p) => match(`${p.label} ${t(p.label)} ${p.hint || ''} ${t(p.hint || '')}`))
   if (pageItems.length) result.push(...pageItems)
   const projItems = projects.value
     .filter((p) => match(`${p.name} ${p.slug} ${p.summary || ''}`))
@@ -128,13 +130,16 @@ const items = computed<Item[]>(() => {
       key: `project-${p.id}`,
       group: '项目',
       label: p.name,
-      hint: `/${p.slug} · ${p.visibility === 'public' ? '公开' : '私有'}`,
+      hint: `/${p.slug} · ${p.visibility === 'public' ? t('公开') : t('私有')}`,
       icon: FolderGit2,
       run: () => go(`/admin/projects/${p.id}/edit`),
     }))
   if (projItems.length) result.push(...projItems)
-  const actionItems = actions.filter((a) => match(`${a.label} ${a.hint || ''}`))
+  const actionItems = actions.filter((a) => match(`${a.label} ${t(a.label)} ${a.hint || ''} ${t(a.hint || '')}`))
   if (actionItems.length) result.push(...actionItems)
+  // 英文模式下分组标题也要翻译
+  const localize = (it: Item): Item => ({ ...it, group: t(it.group), label: it.key.startsWith('project-') ? it.label : t(it.label), hint: it.key.startsWith('project-') ? it.hint : t(it.hint || '') })
+  return result.slice(0, 30).map(localize)
   return result.slice(0, 30)
 })
 
@@ -207,7 +212,7 @@ function onKeydown(e: KeyboardEvent) {
         <div
           class="w-full max-w-[580px] overflow-hidden rounded-[14px] border border-[var(--border-strong)] bg-[var(--surface)] shadow-[0_24px_70px_-18px_rgba(0,0,0,0.65)]"
           role="dialog"
-          aria-label="命令面板"
+          :aria-label="t('命令面板')"
           @keydown="onKeydown"
         >
           <div class="flex items-center gap-3 border-b border-[var(--border)] px-4">
@@ -216,7 +221,7 @@ function onKeydown(e: KeyboardEvent) {
               ref="inputEl"
               v-model="q"
               class="cmdk-input h-12 flex-1 bg-transparent text-[14px] text-[var(--text)] outline-none placeholder:text-[var(--muted)]"
-              placeholder="搜索页面、项目，或输入操作…"
+              :placeholder="t('搜索页面、项目，或输入操作…')"
               autocomplete="off"
               spellcheck="false"
             />
@@ -251,14 +256,14 @@ function onKeydown(e: KeyboardEvent) {
             </template>
             <div v-else class="flex flex-col items-center gap-2 px-4 py-10 text-center text-[13px] text-[var(--muted)]">
               <Search :size="20" class="opacity-50" />
-              <span>没有找到匹配的页面或项目</span>
+              <span>{{ t('没有找到匹配的页面或项目') }}</span>
             </div>
           </div>
 
           <div class="flex items-center gap-4 border-t border-[var(--border)] px-4 py-2.5 text-[11px] text-[var(--muted)]">
-            <span class="inline-flex items-center gap-1"><ArrowUp :size="11" /><ArrowDown :size="11" /> 选择</span>
-            <span class="inline-flex items-center gap-1"><CornerDownLeft :size="11" /> 打开</span>
-            <span class="ml-auto">共 {{ items.length }} 项</span>
+            <span class="inline-flex items-center gap-1"><ArrowUp :size="11" /><ArrowDown :size="11" /> {{ t('选择') }}</span>
+            <span class="inline-flex items-center gap-1"><CornerDownLeft :size="11" /> {{ t('打开') }}</span>
+            <span class="ml-auto">{{ t('共') }} {{ items.length }} {{ t('项') }}</span>
           </div>
         </div>
       </div>

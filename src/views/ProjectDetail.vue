@@ -5,8 +5,10 @@ import { ArrowLeft, ArrowUpRight, ExternalLink, Github, Star, ImageOff, GitFork 
 import { api } from '../lib/api'
 import { renderMarkdown } from '../lib/markdown'
 import { categoryLabel, formatDate, gradientFor, statusLabel, upstreamName } from '../lib/format'
+import { useI18n } from '../lib/i18n'
 
 const route = useRoute()
+const { t, lang } = useI18n()
 const loading = ref(true)
 const error = ref('')
 const project = ref<any>(null)
@@ -25,7 +27,7 @@ async function load() {
     activeImage.value = 0
     document.title = data.project.name
   } catch (e: any) {
-    error.value = e.message || '项目不存在'
+    error.value = e.message || t('项目不存在')
     project.value = null
     related.value = []
   } finally {
@@ -68,7 +70,7 @@ const statusColor = computed(() => {
       to="/"
       class="mono inline-flex items-center gap-1.5 text-[11px] uppercase tracking-[0.12em] text-[var(--muted)] transition-colors hover:text-[var(--text)]"
     >
-      <ArrowLeft :size="13" /> 返回项目索引
+      <ArrowLeft :size="13" /> {{ t('返回项目索引') }}
     </RouterLink>
 
     <!-- 加载态 -->
@@ -83,15 +85,15 @@ const statusColor = computed(() => {
     <div v-else-if="error" class="mt-8 flex flex-col items-center gap-3 border border-dashed border-[var(--border-strong)] px-6 py-20 text-center">
       <ImageOff :size="26" class="text-[var(--border-strong)]" />
       <p class="text-[15px] font-medium">{{ error }}</p>
-      <p class="text-[13px] text-[var(--muted)]">这个项目可能已下架，或者链接写错了。</p>
-      <RouterLink to="/" class="btn mt-2">回到首页</RouterLink>
+      <p class="text-[13px] text-[var(--muted)]">{{ t('这个项目可能已下架，或者链接写错了。') }}</p>
+      <RouterLink to="/" class="btn mt-2">{{ t('回到首页') }}</RouterLink>
     </div>
 
     <template v-else-if="project">
       <!-- 头部 -->
       <header class="mt-8 border-b border-[var(--border)] pb-10">
         <div class="mono flex flex-wrap items-center gap-x-4 gap-y-2 text-[11px] uppercase tracking-[0.12em] text-[var(--muted)]">
-          <span class="text-[var(--accent)]">Project</span>
+          <span class="text-[var(--accent)]">{{ t('项目') }}</span>
           <span class="inline-flex items-center gap-1.5">
             <span class="h-1.5 w-1.5 rounded-full" :style="{ background: statusColor }" aria-hidden="true" />
             {{ statusLabel(project.status) }}
@@ -100,9 +102,9 @@ const statusColor = computed(() => {
           <span v-if="project.stars" class="inline-flex items-center gap-1">
             <Star :size="11" /> {{ project.stars }} stars
           </span>
-          <span v-if="project.pinned" class="text-[var(--accent)]">置顶</span>
+          <span v-if="project.pinned" class="text-[var(--accent)]">{{ t('置顶') }}</span>
           <span v-if="project.upstream_repo" class="inline-flex items-center gap-1 text-[var(--text-2)]">
-            <GitFork :size="11" /> Fork 自 {{ upstreamName(project.upstream_repo) }}
+            <GitFork :size="11" /> {{ t('Fork 自') }} {{ upstreamName(project.upstream_repo) }}
           </span>
         </div>
 
@@ -114,14 +116,14 @@ const statusColor = computed(() => {
           class="mt-5 inline-flex max-w-full flex-wrap items-center gap-x-2 gap-y-1 rounded-[8px] border border-[var(--border)] bg-[var(--surface)] px-3 py-2 text-[12.5px] text-[var(--text-2)]"
         >
           <GitFork :size="13" class="text-[var(--accent)]" />
-          <span>本项目 Fork 自</span>
+          <span>{{ t('本项目 Fork 自') }}</span>
           <a
             :href="project.upstream_repo"
             target="_blank"
             rel="noopener"
             class="mono font-medium text-[var(--text)] underline-offset-4 hover:text-[var(--accent)] hover:underline"
           >{{ upstreamName(project.upstream_repo) }}</a>
-          <span class="text-[var(--muted)]">，在其基础上二次开发</span>
+          <span class="text-[var(--muted)]">{{ t('，在其基础上二次开发') }}</span>
         </div>
 
         <div class="mt-7 flex flex-wrap items-center gap-2.5">
@@ -132,20 +134,20 @@ const statusColor = computed(() => {
             rel="noopener"
             class="btn btn-primary"
           >
-            <ExternalLink :size="14" /> 在线访问
+            <ExternalLink :size="14" /> {{ t('在线访问') }}
           </a>
           <a v-if="project.repo_url" :href="project.repo_url" target="_blank" rel="noopener" class="btn">
-            <Github :size="14" /> {{ project.upstream_repo ? '我的 Fork' : '开源仓库' }}
+            <Github :size="14" /> {{ project.upstream_repo ? t('我的 Fork') : t('开源仓库') }}
           </a>
           <a v-if="project.upstream_repo" :href="project.upstream_repo" target="_blank" rel="noopener" class="btn">
-            <GitFork :size="14" /> 上游仓库
+            <GitFork :size="14" /> {{ t('上游仓库') }}
           </a>
           <a
             v-if="changelogs.length"
             href="#changelog"
             class="btn btn-ghost text-[var(--muted)] hover:text-[var(--text)]"
           >
-            查看更新日志 <ArrowUpRight :size="13" />
+            {{ t('查看更新日志') }} <ArrowUpRight :size="13" />
           </a>
         </div>
       </header>
@@ -164,7 +166,7 @@ const statusColor = computed(() => {
                 :key="img + i"
                 class="h-14 w-24 shrink-0 overflow-hidden rounded-[8px] border transition-colors"
                 :class="i === activeImage ? 'border-[var(--accent)]' : 'border-[var(--border)] hover:border-[var(--border-strong)]'"
-                :aria-label="`查看第 ${i + 1} 张图`"
+                :aria-label="lang === 'en' ? `View image ${i + 1}` : `查看第 ${i + 1} 张图`"
                 @click="activeImage = i"
               >
                 <img :src="img" alt="" class="h-full w-full object-cover" />
@@ -176,7 +178,7 @@ const statusColor = computed(() => {
             class="flex aspect-[16/7] items-end justify-between rounded-[10px] border border-[var(--border)] p-6"
             :style="{ background: backdrop }"
           >
-            <span class="mono text-[11px] uppercase tracking-[0.14em] text-[var(--muted)]">No cover</span>
+            <span class="mono text-[11px] uppercase tracking-[0.14em] text-[var(--muted)]">{{ t('暂无封面') }}</span>
             <span class="mono text-[64px] font-semibold leading-none text-[var(--text)] opacity-25">{{ initial }}</span>
           </div>
 
@@ -184,10 +186,10 @@ const statusColor = computed(() => {
           <section>
             <div class="mb-6 flex items-baseline gap-3 border-b border-[var(--border)] pb-3">
               <span class="mono text-[11px] text-[var(--accent)]">01</span>
-              <h2 class="text-[15px] font-semibold tracking-tight">项目介绍</h2>
+              <h2 class="text-[15px] font-semibold tracking-tight">{{ t('项目介绍') }}</h2>
             </div>
             <div class="prose-hub" v-html="bodyHtml" />
-            <div v-if="!project.description" class="text-[13px] text-[var(--muted)]">作者还没写详细描述。</div>
+            <div v-if="!project.description" class="text-[13px] text-[var(--muted)]">{{ t('作者还没写详细描述。') }}</div>
           </section>
 
           <!-- 更新日志 -->
@@ -195,9 +197,9 @@ const statusColor = computed(() => {
             <div class="mb-7 flex items-baseline justify-between gap-3 border-b border-[var(--border)] pb-3">
               <div class="flex items-baseline gap-3">
                 <span class="mono text-[11px] text-[var(--accent)]">02</span>
-                <h2 class="text-[15px] font-semibold tracking-tight">更新日志</h2>
+                <h2 class="text-[15px] font-semibold tracking-tight">{{ t('更新日志') }}</h2>
               </div>
-              <span class="mono text-[11px] uppercase tracking-[0.1em] text-[var(--muted)]">{{ changelogs.length }} 条</span>
+              <span class="mono text-[11px] uppercase tracking-[0.1em] text-[var(--muted)]">{{ changelogs.length }} {{ t('条') }}</span>
             </div>
 
             <ol class="space-y-9 border-l border-[var(--border)] pl-6">
@@ -221,8 +223,8 @@ const statusColor = computed(() => {
           <section v-if="related.length">
             <div class="mb-5 flex items-baseline gap-3 border-b border-[var(--border)] pb-3">
               <span class="mono text-[11px] text-[var(--accent)]">{{ relatedNo }}</span>
-              <h2 class="text-[15px] font-semibold tracking-tight">相关项目</h2>
-              <span class="mono ml-auto text-[11px] text-[var(--muted)]">同分类或共享技术栈</span>
+              <h2 class="text-[15px] font-semibold tracking-tight">{{ t('相关项目') }}</h2>
+              <span class="mono ml-auto text-[11px] text-[var(--muted)]">{{ t('同分类或共享技术栈') }}</span>
             </div>
             <div class="grid gap-4 sm:grid-cols-3">
               <RouterLink
@@ -240,7 +242,7 @@ const statusColor = computed(() => {
                     class="h-full w-full object-cover transition-transform duration-500 group-hover:scale-[1.03]"
                   />
                   <div v-else class="flex h-full items-end justify-between p-3" :style="{ background: gradientFor(r.slug) }">
-                    <span class="mono text-[10px] uppercase tracking-[0.12em] text-[var(--muted)]">No cover</span>
+                    <span class="mono text-[10px] uppercase tracking-[0.12em] text-[var(--muted)]">{{ t('暂无封面') }}</span>
                     <span class="mono text-[26px] font-semibold leading-none text-[var(--text)] opacity-25">{{ (r.name || '?').charAt(0).toUpperCase() }}</span>
                   </div>
                 </div>
@@ -258,32 +260,32 @@ const statusColor = computed(() => {
 
         <!-- 右栏：细线信息表，不用卡片堆叠 -->
         <aside class="lg:sticky lg:top-20">
-          <h3 class="eyebrow border-b border-[var(--border-strong)] pb-2.5">项目信息</h3>
+          <h3 class="eyebrow border-b border-[var(--border-strong)] pb-2.5">{{ t('项目信息') }}</h3>
           <dl class="text-[13px]">
             <div class="flex items-center justify-between gap-3 border-b border-[var(--border)] py-2.5">
-              <dt class="text-[var(--muted)]">维护状态</dt>
+              <dt class="text-[var(--muted)]">{{ t('维护状态') }}</dt>
               <dd class="inline-flex items-center gap-1.5">
                 <span class="h-1.5 w-1.5 rounded-full" :style="{ background: statusColor }" aria-hidden="true" />
                 {{ statusLabel(project.status) }}
               </dd>
             </div>
             <div class="flex items-center justify-between gap-3 border-b border-[var(--border)] py-2.5">
-              <dt class="text-[var(--muted)]">项目来源</dt>
+              <dt class="text-[var(--muted)]">{{ t('项目来源') }}</dt>
               <dd v-if="project.upstream_repo" class="inline-flex items-center gap-1 text-[var(--accent)]">
-                <GitFork :size="11" /> Fork 二开
+                <GitFork :size="11" /> {{ t('Fork 二开') }}
               </dd>
-              <dd v-else>原创</dd>
+              <dd v-else>{{ t('原创') }}</dd>
             </div>
             <div v-if="categoryLabel(project.category)" class="flex items-center justify-between gap-3 border-b border-[var(--border)] py-2.5">
-              <dt class="text-[var(--muted)]">分类</dt>
+              <dt class="text-[var(--muted)]">{{ t('分类') }}</dt>
               <dd>{{ categoryLabel(project.category) }}</dd>
             </div>
             <div class="flex items-center justify-between gap-3 border-b border-[var(--border)] py-2.5">
-              <dt class="text-[var(--muted)]">最后更新</dt>
+              <dt class="text-[var(--muted)]">{{ t('最后更新') }}</dt>
               <dd class="mono text-[12px]">{{ formatDate(project.updated_at) }}</dd>
             </div>
             <div v-if="project.language" class="flex items-center justify-between gap-3 border-b border-[var(--border)] py-2.5">
-              <dt class="text-[var(--muted)]">主要语言</dt>
+              <dt class="text-[var(--muted)]">{{ t('主要语言') }}</dt>
               <dd>{{ project.language }}</dd>
             </div>
             <div v-if="project.stars" class="flex items-center justify-between gap-3 border-b border-[var(--border)] py-2.5">
@@ -293,16 +295,16 @@ const statusColor = computed(() => {
           </dl>
 
           <div v-if="project.tech_stack?.length" class="mt-7">
-            <h3 class="eyebrow border-b border-[var(--border-strong)] pb-2.5">技术栈</h3>
+            <h3 class="eyebrow border-b border-[var(--border-strong)] pb-2.5">{{ t('技术栈') }}</h3>
             <div class="mt-3 flex flex-wrap gap-1.5">
               <span v-for="t in project.tech_stack" :key="t" class="tag">{{ t }}</span>
             </div>
           </div>
 
           <div v-if="changelogs.length" class="mt-7">
-            <h3 class="eyebrow border-b border-[var(--border-strong)] pb-2.5">最近更新</h3>
+            <h3 class="eyebrow border-b border-[var(--border-strong)] pb-2.5">{{ t('最近更新') }}</h3>
             <a href="#changelog" class="group mt-3 block">
-              <span class="mono text-[11px] text-[var(--accent)]">{{ changelogs[0].version || '最新' }}</span>
+              <span class="mono text-[11px] text-[var(--accent)]">{{ changelogs[0].version || t('最新') }}</span>
               <span class="mt-1 block text-[13px] leading-relaxed text-[var(--text-2)] transition-colors group-hover:text-[var(--text)]">
                 {{ changelogs[0].title }}
               </span>
