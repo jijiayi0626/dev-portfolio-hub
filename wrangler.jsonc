@@ -47,7 +47,7 @@
     "INU_CLIENT_ID": "inu_SVhhSamYi5_GmDlTkYTJrG_1",
     "INU_REDIRECT_URI": "https://dev.inumc.dpdns.org/api/auth/inu/callback",
     "INU_SCOPES": "profile email entitlements",
-    "INU_ALLOWED_SUBS": ""
+    "INU_ALLOWED_SUBS": "INU·70001·0001"
   },
 
   "observability": {
