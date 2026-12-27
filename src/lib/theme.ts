@@ -40,14 +40,25 @@ function prefersReducedMotion(): boolean {
   return typeof window !== 'undefined' && !!window.matchMedia?.('(prefers-reduced-motion: reduce)').matches
 }
 
+/** 从点击位置（按钮中心）取视口坐标；点在 SVG 图标里时沿 parentElement 找可量测的祖先 */
+function rectOf(node: any): DOMRect | null {
+  let el: any = node
+  for (let i = 0; el && i < 6; i++) {
+    if (typeof el.getBoundingClientRect === 'function') {
+      const r = el.getBoundingClientRect()
+      if (r.width || r.height) return r
+    }
+    el = el.parentElement
+  }
+  return null
+}
+
 /** 从点击位置（按钮中心）取视口坐标；拿不到返回 null */
 export function originFromEvent(e: Event | MouseEvent | null | undefined): ThemeOrigin | null {
   if (!e) return null
   const target = (e as MouseEvent).currentTarget || (e as any).target
-  if (target && typeof (target as Element).getBoundingClientRect === 'function') {
-    const r = (target as Element).getBoundingClientRect()
-    if (r.width || r.height) return { x: r.left + r.width / 2, y: r.top + r.height / 2 }
-  }
+  const r = rectOf(target)
+  if (r) return { x: r.left + r.width / 2, y: r.top + r.height / 2 }
   const ev = e as MouseEvent
   if (typeof ev.clientX === 'number' && typeof ev.clientY === 'number' && (ev.clientX || ev.clientY)) return { x: ev.clientX, y: ev.clientY }
   return null
