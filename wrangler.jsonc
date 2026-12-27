@@ -40,7 +40,14 @@
     "CF_ACCOUNT_ID": "3f16281792459c0f4752d2b822c45d7b",
     "GITHUB_LOGIN": "jijiayi0626",
     "SITE_URL": "https://dev.inumc.dpdns.org",
-    "ADMIN_EMAILS": "mr_jijiayi@outlook.com"
+    "ADMIN_EMAILS": "mr_jijiayi@outlook.com",
+
+    // INU 账号中心 OAuth 2.0（Client Secret 走 wrangler secret，不写在这里）
+    "INU_ORIGIN": "https://pass.inumc.dpdns.org",
+    "INU_CLIENT_ID": "inu_SVhhSamYi5_GmDlTkYTJrG_1",
+    "INU_REDIRECT_URI": "https://dev.inumc.dpdns.org/api/auth/inu/callback",
+    "INU_SCOPES": "profile email entitlements",
+    "INU_ALLOWED_SUBS": ""
   },
 
   "observability": {

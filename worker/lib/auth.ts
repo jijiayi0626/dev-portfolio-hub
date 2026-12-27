@@ -30,26 +30,44 @@ export function sessionClearCookie(): string {
   return `${SESSION_COOKIE}=; HttpOnly; Secure; SameSite=Lax; Path=/; Max-Age=0`
 }
 
+/** 会话在 KV 里的完整内容：用户 + 仅服务端可见的附加凭据（如 INU access_token） */
+export interface SessionRecord {
+  user: SessionUser
+  exp: number
+  /** INU 登录签发，仅用于退出时撤销，不下发给前端 */
+  inu?: { accessToken: string; expiresAt?: number }
+}
+
+export interface SessionMeta {
+  inu?: { accessToken: string; expiresAt?: number }
+}
+
 /** 签发一个不透明会话 id，会话内容放 KV，方便随时吊销 */
-export async function createSession(env: Env, user: SessionUser): Promise<string> {
+export async function createSession(env: Env, user: SessionUser, meta?: SessionMeta): Promise<string> {
   const sid = crypto.randomUUID().replace(/-/g, '') + crypto.randomUUID().replace(/-/g, '')
-  const payload = { user, exp: Date.now() + SESSION_TTL * 1000 }
+  const payload: SessionRecord = { user, exp: Date.now() + SESSION_TTL * 1000 }
+  if (meta?.inu) payload.inu = meta.inu
   await env.KV.put(`sess:${sid}`, JSON.stringify(payload), { expirationTtl: SESSION_TTL })
   return sid
 }
 
-export async function readSession(c: Context): Promise<SessionUser | null> {
+export async function readSessionRecord(c: Context): Promise<SessionRecord | null> {
   const sid = getSessionId(c)
   if (!sid) return null
   const raw = await c.env.KV.get(`sess:${sid}`)
   if (!raw) return null
   try {
     const data = JSON.parse(raw)
-    if (!data?.exp || data.exp < Date.now()) return null
-    return data.user as SessionUser
+    if (!data?.exp || data.exp < Date.now() || !data?.user) return null
+    return data as SessionRecord
   } catch {
     return null
   }
+}
+
+export async function readSession(c: Context): Promise<SessionUser | null> {
+  const rec = await readSessionRecord(c)
+  return rec?.user ?? null
 }
 
 export async function destroySession(c: Context) {

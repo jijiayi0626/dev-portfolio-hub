@@ -21,3 +21,12 @@ IMU_TOKEN_URL=
 IMU_USERINFO_URL=
 IMU_SCOPE=openid profile email
 IMU_REDIRECT_URI=
+
+# INU 账号中心 OAuth 2.0（Authorization Code + PKCE S256）
+INU_CLIENT_ID=
+INU_CLIENT_SECRET=
+INU_ORIGIN=https://pass.inumc.dpdns.org
+INU_REDIRECT_URI=
+INU_SCOPES=profile email
+# 额外允许登录的 INU 账号编号（sub），逗号分隔；邮箱仍以 ADMIN_EMAILS 为准
+INU_ALLOWED_SUBS=

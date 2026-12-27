@@ -217,7 +217,7 @@ async function save() {
             </div>
             <div class="flex items-center justify-between gap-3">
               <dt class="text-[var(--muted)]">登录方式</dt>
-              <dd class="text-[var(--text-2)]">密码 / IMU 通行证</dd>
+              <dd class="text-[var(--text-2)]">密码 / INU 账号 / IMU 通行证</dd>
             </div>
           </dl>
         </div>

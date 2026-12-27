@@ -21,6 +21,16 @@ export interface Env {
   IMU_USERINFO_URL?: string
   IMU_SCOPE?: string
   IMU_REDIRECT_URI?: string
+
+  // INU 账号中心 OAuth 2.0（Authorization Code + PKCE）
+  INU_CLIENT_ID?: string
+  INU_CLIENT_SECRET?: string
+  INU_ORIGIN?: string
+  INU_REDIRECT_URI?: string
+  INU_SCOPES?: string
+  /** 额外允许登录的 INU 账号编号（sub），逗号分隔；邮箱白名单见 ADMIN_EMAILS（仅信任 email_verified） */
+  INU_ALLOWED_SUBS?: string
+
   ADMIN_EMAILS?: string
 
   SITE_URL?: string
@@ -33,5 +43,5 @@ export interface SessionUser {
   name: string
   email?: string
   avatar?: string
-  provider: 'password' | 'imu'
+  provider: 'password' | 'imu' | 'inu'
 }

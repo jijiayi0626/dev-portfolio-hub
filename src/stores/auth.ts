@@ -6,7 +6,7 @@ export interface User {
   name: string
   email?: string
   avatar?: string
-  provider: 'password' | 'imu'
+  provider: 'password' | 'imu' | 'inu'
 }
 
 export const useAuthStore = defineStore('auth', {

@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { onMounted, ref } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
-import { KeyRound, ShieldCheck, ArrowRight, AlertCircle } from 'lucide-vue-next'
+import { KeyRound, ShieldCheck, ArrowRight, AlertCircle, LogIn } from 'lucide-vue-next'
 import { useAuthStore } from '../stores/auth'
 import { api } from '../lib/api'
 import { toast, toastError } from '../lib/toast'
@@ -15,6 +15,7 @@ const router = useRouter()
 const password = ref('')
 const submitting = ref(false)
 const imuEnabled = ref(false)
+const inuEnabled = ref(false)
 
 onMounted(async () => {
   site.load()
@@ -23,12 +24,12 @@ onMounted(async () => {
     router.replace(String(route.query.redirect || '/admin'))
     return
   }
-  try {
-    const d = await api<{ enabled: boolean }>('/api/auth/imu/enabled')
-    imuEnabled.value = d.enabled
-  } catch {
-    imuEnabled.value = false
-  }
+  const [imu, inu] = await Promise.all([
+    api<{ enabled: boolean }>('/api/auth/imu/enabled').catch(() => ({ enabled: false })),
+    api<{ enabled: boolean }>('/api/auth/inu/enabled').catch(() => ({ enabled: false })),
+  ])
+  imuEnabled.value = !!imu.enabled
+  inuEnabled.value = !!inu.enabled
 })
 
 async function submit() {
@@ -70,19 +71,25 @@ async function submit() {
       </button>
     </form>
 
-    <template v-if="imuEnabled">
+    <template v-if="inuEnabled || imuEnabled">
       <div class="my-5 flex items-center gap-3 text-[11px] text-[var(--muted)]">
         <span class="h-px flex-1 bg-[var(--border)]" /> 或 <span class="h-px flex-1 bg-[var(--border)]" />
       </div>
-      <a href="/api/auth/imu/start" class="btn w-full !py-2.5">
-        <ShieldCheck :size="14" /> 使用 IMU 通行证登录
-      </a>
+      <div class="space-y-2">
+        <a v-if="inuEnabled" href="/api/auth/inu/start" class="btn btn-primary w-full !py-2.5">
+          <LogIn :size="14" /> 使用 INU 账号登录
+        </a>
+        <a v-if="imuEnabled" href="/api/auth/imu/start" class="btn w-full !py-2.5">
+          <ShieldCheck :size="14" /> 使用 IMU 通行证登录
+        </a>
+      </div>
+      <p v-if="inuEnabled" class="mono mt-2 text-center text-[10px] leading-relaxed text-[var(--muted)]">仅限管理员白名单内的 INU 账号</p>
     </template>
 
     <div v-else class="mt-6 flex items-start gap-2 border border-[var(--border)] px-3 py-2.5 text-[12px] leading-relaxed text-[var(--muted)]">
       <AlertCircle :size="13" class="mt-0.5 shrink-0" />
       <span>
-        IMU 通行证尚未配置（需要在 Worker 里设置 <code class="mono text-[var(--accent)]">IMU_CLIENT_ID / IMU_AUTH_URL / IMU_TOKEN_URL / IMU_USERINFO_URL</code>），当前使用密码登录。
+        INU 账号 / IMU 通行证均未配置（需要在 Worker 里设置 <code class="mono text-[var(--accent)]">INU_CLIENT_ID / INU_CLIENT_SECRET</code> 或 <code class="mono text-[var(--accent)]">IMU_*</code>），当前使用密码登录。
       </span>
     </div>
 

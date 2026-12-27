@@ -134,10 +134,12 @@ pnpm exec wrangler dev           # 打开 http://127.0.0.1:8787
 3. **设置密钥**：
 
    ```bash
-   pnpm exec wrangler secret put ADMIN_PASSWORD     # 后台密码（IMU 未配置时的登录方式）
+   pnpm exec wrangler secret put ADMIN_PASSWORD     # 后台密码（OAuth 未配置时的兜底登录方式）
    pnpm exec wrangler secret put JWT_SECRET
    pnpm exec wrangler secret put CF_API_TOKEN       # Cloudflare 管理模块
    pnpm exec wrangler secret put GITHUB_TOKEN       # GitHub 管理模块
+   # INU 账号中心（推荐）：Client ID 写在 wrangler.jsonc vars，Secret 走 secret
+   pnpm exec wrangler secret put INU_CLIENT_SECRET
    # IMU 通行证（可选）
    pnpm exec wrangler secret put IMU_CLIENT_ID
    pnpm exec wrangler secret put IMU_CLIENT_SECRET
@@ -177,7 +179,19 @@ pnpm exec wrangler dev           # 打开 http://127.0.0.1:8787
 | `IMU_CLIENT_ID` / `IMU_CLIENT_SECRET` | secret | IMU 通行证 OAuth2 客户端凭据 |
 | `IMU_AUTH_URL` / `IMU_TOKEN_URL` / `IMU_USERINFO_URL` | var | IMU 通行证端点 |
 | `IMU_SCOPE` / `IMU_REDIRECT_URI` | var | IMU scope 与回调地址（回调默认 `${origin}/api/auth/imu/callback`） |
+| `INU_CLIENT_ID` | var | INU 账号中心 OAuth 客户端 ID（公开标识，写在 `wrangler.jsonc`） |
+| `INU_CLIENT_SECRET` | secret | INU 账号中心 OAuth 客户端密钥，只放 Worker secret |
+| `INU_ORIGIN` / `INU_REDIRECT_URI` / `INU_SCOPES` | var | INU 端点、回调地址（默认 `${origin}/api/auth/inu/callback`）、scope |
+| `INU_ALLOWED_SUBS` | var | 额外允许登录的 INU 账号编号（`sub`，逗号分隔） |
 | `SITE_URL` | var | 站点对外地址 |
+
+### INU 账号登录（推荐）
+
+在 INU 账号中心「应用接入」创建应用，回调地址填 `https://<你的域名>/api/auth/inu/callback`；Client ID 写进 `wrangler.jsonc` 的 `vars`，Client Secret 用 `wrangler secret put INU_CLIENT_SECRET`。配好后登录页会出现「使用 INU 账号登录」。
+
+流程：`/api/auth/inu/start` 生成 `state` + PKCE（verifier/challenge）写入 HttpOnly Cookie → 302 到 INU 授权页 → 回调 `/api/auth/inu/callback` 校验 state（一次性）→ 服务端用 code + `code_verifier`（+ `client_secret`）换 `access_token` → `/oauth/userinfo` 取 `sub`/昵称 → 白名单校验 → 销毁旧会话并签发新会话。退出登录会调用 `/oauth/revoke` 撤销令牌。
+
+白名单：`ADMIN_EMAILS` 中的邮箱（**仅在 `email_verified === true` 时信任**）或 `INU_ALLOWED_SUBS` 中的 `sub`。两者都不命中时登录被拒绝，提示里会带出该账号的 `sub`，可加进 `INU_ALLOWED_SUBS`。scope 默认 `profile email`，`INU_SCOPES` 可加 `entitlements`（应用权益）。INU 的 `access_token` 有效期 1 小时且没有 refresh_token，只保存在 KV 会话记录里用于退出撤销，不下发到前端，也不作为本地会话有效期。
 
 ### IMU 通行证登录
 
@@ -187,7 +201,8 @@ pnpm exec wrangler dev           # 打开 http://127.0.0.1:8787
 
 ## 安全设计
 
-- 会话：随机 session id 存在 KV，HttpOnly + Secure + SameSite=Lax Cookie，可随时吊销
+- 会话：随机 session id 存在 KV，HttpOnly + Secure + SameSite=Lax Cookie，可随时吊销；OAuth 登录成功后销毁旧会话再签发新 session id（防会话固定）
+- INU 登录：Authorization Code + PKCE（S256），`state` 存 HttpOnly Cookie 并一次性校验；`client_secret` 只在 Worker secret；`access_token` 只存服务端 KV，不进前端/URL；白名单只信任 `email_verified` 的邮箱
 - 密码：常量时间比较；后台接口统一走鉴权中间件，未登录返回 401
 - CSRF：SameSite Cookie + 写操作校验 `Origin` 与 Host 一致
 - 私有项目：SQL 条件过滤 + 图片访问二次校验（公开项目引用才允许匿名读）
@@ -200,7 +215,7 @@ pnpm exec wrangler dev           # 打开 http://127.0.0.1:8787
 
 公开：`GET /api/public/site`、`GET /api/public/projects`（支持 `q / tech / status / category / source`）、`GET /api/public/projects/:slug`（含 `related`）、`GET /api/public/changelogs`、`GET /api/assets/*`
 
-认证：`POST /api/auth/login`、`POST /api/auth/logout`、`GET /api/auth/me`、`GET /api/auth/imu/start`、`GET /api/auth/imu/callback`
+认证：`POST /api/auth/login`、`POST /api/auth/logout`、`GET /api/auth/me`、`GET /api/auth/inu/enabled`、`GET /api/auth/inu/start`、`GET /api/auth/inu/callback`、`GET /api/auth/imu/enabled`、`GET /api/auth/imu/start`、`GET /api/auth/imu/callback`
 
 后台（均需登录）：
 
