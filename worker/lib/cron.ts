@@ -7,7 +7,13 @@
  *    单次 Worker 调用最多 50 个子请求（免费版），所以两个内置大任务错开槽位、不能同一轮都跑；
  *  - 所有任务（本站内置 + 外部项目回调）都登记在 KV 的 `cron:jobs` 里，由这里统一驱动；
  *  - 受克制的两个约束：单次触发最多运行 ~20s（到点不再起新任务），单任务失败不影响其他任务。
+ *
+ * 运行状态存 D1（`cron_state` 单行 JSON）：KV 免费版每天只有 1000 次写配额，
+ * 调度器每 5 分钟写一次状态一年下来能把配额吃光（原来的 `cron:state` + 两个 `cron:last-*` 缓存
+ * 每天 ~550 次写）。D1 免费版 10 万行写/天，状态读写放这里可忽略不计。
  */
+
+import { dbFirst, dbRun } from './db'
 
 export type CronJobKind = 'http' | 'health' | 'releases' | 'mcprobe'
 
@@ -40,11 +46,13 @@ export interface JobState {
   lastError?: string
   runCount?: number
   failCount?: number
+  /** 结构化摘要（health：检查数 / 异常数；releases：仓库数 / 新增数），供后台展示，不再单独写 KV 缓存 */
+  lastData?: any
 }
 
 export const JOBS_KEY = 'cron:jobs'
+/** 旧版状态 key：只用于首次从 KV 迁移到 D1，新代码不再写它 */
 export const STATE_KEY = 'cron:state'
-export const LAST_HEALTH_KEY = 'cron:last-health'
 
 /** 内置任务 id（与外部项目回调 id 共用同一列表，方便统一开关） */
 export const BUILTIN_JOBS: CronJob[] = [
@@ -147,20 +155,49 @@ export async function loadJobs(kv: any): Promise<CronJob[]> {
   return jobs
 }
 
-export async function loadState(kv: any): Promise<Record<string, JobState>> {
+const STATE_ROW = "state"
+
+export async function loadState(env: any): Promise<Record<string, JobState>> {
   try {
-    const text = await kv.get(STATE_KEY)
-    return text ? JSON.parse(text) : {}
-  } catch {
+    const row = await dbFirst<{ value: string }>(env, 'SELECT value FROM cron_state WHERE id = ?', [STATE_ROW])
+    if (row?.value) {
+      const parsed = JSON.parse(row.value)
+      return parsed && typeof parsed === 'object' ? parsed : {}
+    }
+    // D1 表已建、但还没有状态：把旧版存在 KV 的 cron:state 迁移过来（只发生一次）
+    const legacy = await env.KV.get(STATE_KEY).catch(() => null)
+    if (legacy) {
+      const state = JSON.parse(legacy) || {}
+      await saveState(env, state)
+      return state
+    }
     return {}
+  } catch {
+    // cron_state 表还没建（迁移未执行）：退回旧版 KV，行为不变
+    try {
+      const text = await env.KV.get(STATE_KEY)
+      return text ? JSON.parse(text) : {}
+    } catch {
+      return {}
+    }
   }
 }
 
-export async function saveState(kv: any, state: Record<string, JobState>) {
+export async function saveState(env: any, state: Record<string, JobState>) {
+  const json = JSON.stringify(state)
   try {
-    await kv.put(STATE_KEY, JSON.stringify(state))
+    await dbRun(
+      env,
+      "INSERT INTO cron_state (id, value, updated_at) VALUES (?, ?, datetime('now')) ON CONFLICT(id) DO UPDATE SET value = excluded.value, updated_at = datetime('now')",
+      [STATE_ROW, json],
+    )
   } catch {
-    /* ignore */
+    // 表还没建：退回 KV 写入，保证调度记录不丢
+    try {
+      await env.KV.put(STATE_KEY, json)
+    } catch {
+      /* ignore */
+    }
   }
 }
 

@@ -342,7 +342,7 @@ function stateIcon(s?: JobState | null) {
         <div class="card overflow-hidden">
           <div class="flex items-center justify-between border-b border-[var(--border)] px-5 py-3.5">
             <h2 class="text-[13px] font-semibold">{{ t('最近缓存结果') }}</h2>
-            <span class="mono text-[11px] text-[var(--muted)]">KV</span>
+            <span class="mono text-[11px] text-[var(--muted)]">D1</span>
           </div>
           <div class="grid gap-3 px-5 py-4 sm:grid-cols-2">
             <div class="rounded-[8px] border border-[var(--border)] bg-[var(--surface-2)] p-3.5">

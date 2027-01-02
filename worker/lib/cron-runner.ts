@@ -7,7 +7,11 @@
  *  2. 按 `scheduledTime` 的 UTC 分钟挑出这一分钟该跑的任务（触发器 `*\/5` 只会落在 0/5/10/.../55）：
  *     - `every: true`（本站巡检 health、GitHub Releases 同步 releases）：每次触发都跑，即每 5 分钟一次
  *     - 外部 `http`：跨项目回调，`minute` 是 5 的倍数，每小时的第 `minute` 分触发一次
- *  3. 逐个执行、记录耗时与结果到 KV `cron:state`，单任务失败不影响其他任务。
+ *  3. 逐个执行、记录耗时与结果到 `cron:state`，单任务失败不影响其他任务。
+ *
+ * 运行状态存 D1（`cron_state` 表，见 lib/cron.ts），这里不再写 KV：
+ * 原有每轮 3 次 KV put（state + health 缓存 + releases 缓存）会把免费版 1000 次/天的写配额吃满。
+ * health / releases 的统计摘要改为放进 state[job.id].lastData，后台从 state 读取。
  */
 
 import { dbAll } from './db'
@@ -16,8 +20,7 @@ import { syncReleasesForProject } from '../routes/github'
 import { dueJobs, loadJobs, loadState, saveState, type CronJob, type JobState } from './cron'
 import { probeMinecraftJava } from './mc-probe'
 
-export const HEALTH_CACHE_KEY = 'cron:last-health'
-export const RELEASES_CACHE_KEY = 'cron:last-releases'
+export type JobOutcome = { ok: boolean; summary: string; data?: any }
 
 function nowIso() {
   return new Date().toISOString()
@@ -28,7 +31,7 @@ function clip(text: string, n: number) {
   return s.length > n ? s.slice(0, n) + '…' : s
 }
 
-async function runHealthJob(env: any): Promise<{ ok: boolean; summary: string }> {
+async function runHealthJob(env: any): Promise<JobOutcome> {
   const projects = await dbAll<any>(
     env,
     `SELECT id, slug, name, demo_url, repo_url FROM projects WHERE visibility = 'public' ORDER BY id ASC`,
@@ -36,22 +39,16 @@ async function runHealthJob(env: any): Promise<{ ok: boolean; summary: string }>
   const { targets, truncated } = collectHealthTargets(projects, 36)
   const results = await probeTargets(targets)
   const failing = results.filter((r) => !r.ok).length
-  const payload = {
-    checkedAt: nowIso(),
-    checked: results.length,
-    failing,
-    truncated,
-    results,
-  }
-  await env.KV.put(HEALTH_CACHE_KEY, JSON.stringify(payload), { expirationTtl: 600 })
+  // 只留统计摘要进状态（旧的 cron:last-health 里 36 条明细有 6.4 KB，后台只用这 4 个字段）
+  const data = { checkedAt: nowIso(), checked: results.length, failing, truncated }
   if (failing) {
     const bad = results.filter((r) => !r.ok).slice(0, 5)
-    return { ok: false, summary: `检查 ${results.length} 个链接，${failing} 个异常（${bad.map((b) => `${b.name} ${b.status || b.error}`).join('、')}）` }
+    return { ok: false, summary: `检查 ${results.length} 个链接，${failing} 个异常（${bad.map((b) => `${b.name} ${b.status || b.error}`).join('、')}）`, data }
   }
-  return { ok: true, summary: `检查 ${results.length} 个链接，全部可达` }
+  return { ok: true, summary: `检查 ${results.length} 个链接，全部可达`, data }
 }
 
-async function runReleasesJob(env: any): Promise<{ ok: boolean; summary: string }> {
+async function runReleasesJob(env: any): Promise<JobOutcome> {
   const projects = await dbAll<any>(env, "SELECT id, slug, repo_url FROM projects WHERE repo_url LIKE '%github.com/%'")
   let inserted = 0
   let skipped = 0
@@ -66,15 +63,15 @@ async function runReleasesJob(env: any): Promise<{ ok: boolean; summary: string 
     }
   }
   const failed = failures.length
-  const payload = { checkedAt: nowIso(), projects: projects.length, inserted, skipped, failed, failures: failures.slice(0, 10) }
-  await env.KV.put(RELEASES_CACHE_KEY, JSON.stringify(payload), { expirationTtl: 600 })
+  const data = { checkedAt: nowIso(), projects: projects.length, inserted, skipped, failed, failures: failures.slice(0, 10) }
   return {
     ok: failed === 0,
     summary: `同步 ${projects.length} 个仓库：新增 ${inserted}，跳过 ${skipped}${failed ? `，失败 ${failed}（${failures.slice(0, 3).map((f) => `${f.slug} ${f.error}`).join('；')}）` : ''}`,
+    data,
   }
 }
 
-async function runHttpJob(job: CronJob): Promise<{ ok: boolean; summary: string }> {
+async function runHttpJob(job: CronJob): Promise<JobOutcome> {
   if (!job.url) return { ok: false, summary: '未配置回调地址，跳过' }
   try {
     const headers: Record<string, string> = { 'user-agent': 'DevPortfolioCron/1.0' }
@@ -99,7 +96,7 @@ async function runHttpJob(job: CronJob): Promise<{ ok: boolean; summary: string 
  * job.url = 上报地址（ingest），secretHeader/secretValue = 鉴权 Header（如 X-Monitor-Token）。
  * 探测失败（连不上 / 超时）按 offline 上报，与监控端自带探测一致。
  */
-async function runMcProbeJob(job: CronJob): Promise<{ ok: boolean; summary: string }> {
+async function runMcProbeJob(job: CronJob): Promise<JobOutcome> {
   if (!job.url) return { ok: false, summary: '未配置上报地址，跳过' }
   const host = String(job.probeHost || '').trim()
   if (!host) return { ok: false, summary: '未配置服务器地址，跳过' }
@@ -138,7 +135,7 @@ async function runMcProbeJob(job: CronJob): Promise<{ ok: boolean; summary: stri
 
 export async function runDueJobs(env: any, now = new Date()) {
   const jobs = await loadJobs(env.KV)
-  const state = await loadState(env.KV)
+  const state = await loadState(env)
   const due = dueJobs(jobs, now)
   const startedAt = Date.now()
   const MAX_RUNTIME_MS = 20000
@@ -147,7 +144,7 @@ export async function runDueJobs(env: any, now = new Date()) {
   for (const job of due) {
     if (Date.now() - startedAt > MAX_RUNTIME_MS) break
     const t0 = Date.now()
-    let outcome: { ok: boolean; summary: string }
+    let outcome: JobOutcome
     try {
       if (job.kind === 'health') outcome = await runHealthJob(env)
       else if (job.kind === 'releases') outcome = await runReleasesJob(env)
@@ -166,11 +163,12 @@ export async function runDueJobs(env: any, now = new Date()) {
       lastError: outcome.ok ? '' : outcome.summary,
       runCount: (prev.runCount || 0) + 1,
       failCount: (prev.failCount || 0) + (outcome.ok ? 0 : 1),
+      lastData: outcome.data,
     }
     results.push({ id: job.id, name: job.name, ok: outcome.ok, ms, summary: outcome.summary })
   }
 
-  if (results.length) await saveState(env.KV, state)
+  if (results.length) await saveState(env, state)
   return {
     at: nowIso(),
     minute: now.getUTCMinutes(),
@@ -180,21 +178,8 @@ export async function runDueJobs(env: any, now = new Date()) {
   }
 }
 
-/** 读取最近一次缓存结果（后台轮询展示用） */
-export async function readCronCaches(env: any) {
-  let lastHealth: any = null
-  let lastReleases: any = null
-  try {
-    const t = await env.KV.get(HEALTH_CACHE_KEY)
-    if (t) lastHealth = JSON.parse(t)
-  } catch {
-    lastHealth = null
-  }
-  try {
-    const t = await env.KV.get(RELEASES_CACHE_KEY)
-    if (t) lastReleases = JSON.parse(t)
-  } catch {
-    lastReleases = null
-  }
-  return { lastHealth, lastReleases }
+/** 最近一次统计摘要（后台「最近缓存结果」卡片）：直接从任务状态里取，不再单独占 KV key */
+export function cronCaches(state: Record<string, JobState>) {
+  const pick = (id: string) => state[id]?.lastData || null
+  return { lastHealth: pick('builtin:links'), lastReleases: pick('builtin:releases') }
 }

@@ -11,7 +11,7 @@ import {
   snapMinute,
   type CronJob,
 } from '../lib/cron'
-import { readCronCaches, runDueJobs } from '../lib/cron-runner'
+import { cronCaches, runDueJobs } from '../lib/cron-runner'
 
 const cronRoutes = new Hono<AppEnv>()
 
@@ -24,8 +24,8 @@ function publicJob(j: CronJob) {
 /** 调度器总览：任务列表 + 最近状态 + 结果缓存 */
 cronRoutes.get('/jobs', async (c) => {
   const jobs = await loadJobs(c.env.KV)
-  const state = await loadState(c.env.KV)
-  const caches = await readCronCaches(c.env)
+  const state = await loadState(c.env)
+  const caches = cronCaches(state)
   return c.json({
     code: 0,
     data: {
@@ -103,7 +103,7 @@ cronRoutes.put('/jobs', async (c) => {
   await audit(c.env, user?.name || 'admin', 'cron.jobs.update', 'settings', '', {
     ids: incoming.map((j) => String(j.id || '')),
   })
-  const state = await loadState(c.env.KV)
+  const state = await loadState(c.env)
   return c.json({
     code: 0,
     data: { jobs: jobs.map((j) => ({ ...publicJob(j), state: state[j.id] || null })) },
@@ -123,7 +123,7 @@ cronRoutes.post('/run', async (c) => {
 
 /** 重置任务状态（清空运行记录，不删任务） */
 cronRoutes.post('/state/reset', async (c) => {
-  await saveState(c.env.KV, {})
+  await saveState(c.env, {})
   return c.json({ code: 0, data: { ok: true } })
 })
 
