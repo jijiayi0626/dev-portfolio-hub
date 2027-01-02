@@ -29,7 +29,7 @@
 | **Cloudflare 管理** | 账号概览与近 7 天 Workers 请求量；Workers / Pages / D1 / KV / R2 列表；域名与 DNS 记录（新增 / 删除） |
 | **MCP 与 AI** | OpenAI 兼容接口配置（主模型 + 备用模型，主模型限流/报错时自动切换重试）；生成简介 / 整理更新日志；基于项目数据的自然语言对话查询；外部 MCP Server 管理与连通性测试（Streamable HTTP） |
 | **站点设置** | 外观（浅色 / 深色 / 跟随系统）、站点名称、标题、简介、社交链接、页脚；**导出 JSON 数据备份**（不含 AI Key） |
-| **定时任务** | 统一 Cron 调度：全站只占 1 个 `*/5 * * * *` Cron Trigger，按「周期 + 偏移槽位」分派本站链接可达性巡检、GitHub Releases 同步，以及其他项目的 HTTP 回调（登记 URL / 方法 / 鉴权 Header）；可暂停 / 立即运行 / 清空记录，显示每个任务最近结果与耗时 |
+| **定时任务** | 统一 Cron 调度：全站只占 1 个 `*/5 * * * *` Cron Trigger，按「周期 + 偏移槽位」分派本站链接可达性巡检、GitHub Releases 同步、其他项目的 HTTP 回调，以及 **MC 服务器探测上报**（Java SLP 直连探测 host:port，把在线状态 / 人数 / 版本 / 延迟 POST 给监控 ingest）；可暂停 / 立即运行 / 清空记录，显示每个任务最近结果与耗时 |
 
 后台支持 **⌘K / Ctrl+K 命令面板**：搜索页面、项目，直接执行新建项目、同步 Releases、切换主题、退出登录等操作。
 
@@ -238,6 +238,7 @@ pnpm exec wrangler dev           # 打开 http://127.0.0.1:8787
 - 链接巡检从 Worker 发起请求，部分站点会拦截自动访问（返回 403 / 429），页面会单独标注为「可能反爬」；单次最多检测 36 个地址
 - 免费版 Worker 单次调用最多 50 个子请求（fetch / KV / D1 都算）：统一 Cron 的每次触发里，内置的「链接巡检」和「Releases 同步」错开槽位各跑每 10 分钟一次（不是同一轮都跑），外部回调按「每小时某分钟」错开登记；一轮里任务太多会被 `Too many subrequests` 截断
 - 统一 Cron 依赖 `triggers.crons` 里的 `*/5 * * * *`；一个 Cloudflare 账号免费版只有 5 个 Cron 触发器，本 Worker 占 1 个，其余项目走 HTTP 回调不再各占一个
+- 「MC 服务器探测上报」任务（`kind: mcprobe`）用 `cloudflare:sockets` 直连 MC 服务器做 Java 版 SLP 握手（读 status JSON 后 POST 到上报地址，探测失败按 offline 上报）；只支持 Java 版、不代理其它协议
 
 ## License
 

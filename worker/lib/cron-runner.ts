@@ -14,6 +14,7 @@ import { dbAll } from './db'
 import { collectHealthTargets, probeTargets } from './health'
 import { syncReleasesForProject } from '../routes/github'
 import { dueJobs, loadJobs, loadState, saveState, type CronJob, type JobState } from './cron'
+import { probeMinecraftJava } from './mc-probe'
 
 export const HEALTH_CACHE_KEY = 'cron:last-health'
 export const RELEASES_CACHE_KEY = 'cron:last-releases'
@@ -93,6 +94,48 @@ async function runHttpJob(job: CronJob): Promise<{ ok: boolean; summary: string 
   }
 }
 
+/**
+ * mcprobe：探测 MC 服务器（Java SLP），把在线状态 / 人数 / 版本 / 延迟上报给外部监控。
+ * job.url = 上报地址（ingest），secretHeader/secretValue = 鉴权 Header（如 X-Monitor-Token）。
+ * 探测失败（连不上 / 超时）按 offline 上报，与监控端自带探测一致。
+ */
+async function runMcProbeJob(job: CronJob): Promise<{ ok: boolean; summary: string }> {
+  if (!job.url) return { ok: false, summary: '未配置上报地址，跳过' }
+  const host = String(job.probeHost || '').trim()
+  if (!host) return { ok: false, summary: '未配置服务器地址，跳过' }
+  const port = Number(job.probePort) || 25565
+
+  const probe = await probeMinecraftJava(host, port, 5500)
+  const target: Record<string, unknown> = job.probeServerId
+    ? { server_id: job.probeServerId }
+    : { address: port === 25565 ? host : `${host}:${port}` }
+  const body = probe ? { ...target, ...probe } : { ...target, status: 'offline' }
+
+  try {
+    const headers: Record<string, string> = {
+      'content-type': 'application/json',
+      'user-agent': 'DevPortfolioCron/1.0',
+    }
+    if (job.secretHeader) headers[job.secretHeader] = job.secretValue || ''
+    const res = await fetch(job.url, {
+      method: 'POST',
+      headers,
+      body: JSON.stringify(body),
+      signal: AbortSignal.timeout(15000),
+    })
+    const text = await res.text().catch(() => '')
+    const stateText = probe
+      ? `online ${probe.players_online}/${probe.max_players}${probe.version ? ` · ${probe.version}` : ''} · ${probe.latency_ms}ms`
+      : '探测失败 → offline'
+    return {
+      ok: res.ok,
+      summary: `HTTP ${res.status} · ${stateText}${text ? ` · ${clip(text, 80)}` : ''}`,
+    }
+  } catch (e: any) {
+    return { ok: false, summary: `上报失败：${e?.message || e}` }
+  }
+}
+
 export async function runDueJobs(env: any, now = new Date()) {
   const jobs = await loadJobs(env.KV)
   const state = await loadState(env.KV)
@@ -108,6 +151,7 @@ export async function runDueJobs(env: any, now = new Date()) {
     try {
       if (job.kind === 'health') outcome = await runHealthJob(env)
       else if (job.kind === 'releases') outcome = await runReleasesJob(env)
+      else if (job.kind === 'mcprobe') outcome = await runMcProbeJob(job)
       else outcome = await runHttpJob(job)
     } catch (e: any) {
       outcome = { ok: false, summary: `执行异常：${e?.message || e}` }

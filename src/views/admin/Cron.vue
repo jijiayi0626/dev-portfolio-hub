@@ -20,7 +20,7 @@ type JobState = {
 type CronJobView = {
   id: string
   name: string
-  kind: 'http' | 'health' | 'releases'
+  kind: 'http' | 'health' | 'releases' | 'mcprobe'
   minute: number
   every?: number
   enabled: boolean
@@ -30,6 +30,9 @@ type CronJobView = {
   secretValueSet?: boolean
   secretValueMasked?: string
   note?: string
+  probeHost?: string
+  probePort?: number
+  probeServerId?: number
   state: JobState | null
 }
 
@@ -39,7 +42,21 @@ const serverTime = ref('')
 const lastHealth = ref<any>(null)
 const lastReleases = ref<any>(null)
 
-const form = ref({ id: '', name: '', minute: 0, every: 60, url: '', method: 'POST', secretHeader: '', secretValue: '', note: '' })
+const form = ref({
+  id: '',
+  name: '',
+  kind: 'http' as 'http' | 'mcprobe',
+  minute: 0,
+  every: 60,
+  url: '',
+  method: 'POST',
+  secretHeader: '',
+  secretValue: '',
+  probeHost: '',
+  probePort: 25565,
+  probeServerId: '' as string | number,
+  note: '',
+})
 // 触发器是 */5，只有 5 分钟槽位能触发
 const MINUTE_SLOTS = Array.from({ length: 12 }, (_, i) => i * 5)
 const EVERY_OPTIONS = [5, 10, 15, 20, 30, 60]
@@ -127,18 +144,36 @@ function pickJob(j: CronJobView) {
   form.value = {
     id: j.id,
     name: j.name,
+    kind: j.kind === 'mcprobe' ? 'mcprobe' : 'http',
     minute: MINUTE_SLOTS.includes(j.minute) ? j.minute : 0,
     every: EVERY_OPTIONS.includes(j.every || 60) ? j.every || 60 : 60,
     url: j.url || '',
     method: j.method || 'POST',
     secretHeader: j.secretHeader || '',
     secretValue: '',
+    probeHost: j.probeHost || '',
+    probePort: j.probePort || 25565,
+    probeServerId: j.probeServerId || '',
     note: j.note || '',
   }
 }
 
 function clearForm() {
-  form.value = { id: '', name: '', minute: 0, every: 60, url: '', method: 'POST', secretHeader: '', secretValue: '', note: '' }
+  form.value = {
+    id: '',
+    name: '',
+    kind: 'http',
+    minute: 0,
+    every: 60,
+    url: '',
+    method: 'POST',
+    secretHeader: '',
+    secretValue: '',
+    probeHost: '',
+    probePort: 25565,
+    probeServerId: '',
+    note: '',
+  }
 }
 
 async function saveJob() {
@@ -148,15 +183,20 @@ async function saveJob() {
     const payload: any = {
       id: form.value.id || `ext:${form.value.name.trim().toLowerCase().replace(/[^a-z0-9]+/g, '-')}`,
       name: form.value.name.trim(),
-      kind: 'http',
+      kind: form.value.kind,
       minute: Number(form.value.minute) || 0,
       every: form.value.every,
       enabled: true,
       url: form.value.url.trim(),
-      method: form.value.method,
+      method: form.value.kind === 'mcprobe' ? 'POST' : form.value.method,
       secretHeader: form.value.secretHeader.trim(),
       secretValue: form.value.secretValue,
       note: form.value.note.trim(),
+    }
+    if (form.value.kind === 'mcprobe') {
+      payload.probeHost = form.value.probeHost.trim()
+      payload.probePort = Number(form.value.probePort) || 25565
+      payload.probeServerId = Number(form.value.probeServerId) || undefined
     }
     await api('/api/admin/cron/jobs', { method: 'PUT', body: JSON.stringify({ job: payload }) })
     toast(t('已保存任务'), 'success')
@@ -269,6 +309,7 @@ function stateIcon(s?: JobState | null) {
             <li v-for="j in externalJobs" :key="j.id" class="px-5 py-3.5">
               <div class="flex flex-wrap items-center gap-2">
                 <span class="text-[13.5px] font-medium">{{ j.name }}</span>
+                <span v-if="j.kind === 'mcprobe'" class="pill pill-experiment !text-[10px]">{{ t('MC 探测') }}</span>
                 <span class="pill !text-[10px]" :class="j.url ? 'pill-active' : 'pill-archived'">{{ j.url ? t('已配置回调') : t('待配置回调') }}</span>
                 <span class="mono text-[11px] text-[var(--muted)]">{{ slotLabel(j) }}</span>
                 <span class="ml-auto flex items-center gap-1.5">
@@ -277,7 +318,10 @@ function stateIcon(s?: JobState | null) {
                   <button class="btn btn-sm btn-danger" @click="removeJob(j)"><Trash2 :size="12" /></button>
                 </span>
               </div>
-              <p v-if="j.url" class="mono mt-1.5 flex items-center gap-1 truncate text-[11.5px] text-[var(--muted)]">
+              <p v-if="j.kind === 'mcprobe'" class="mono mt-1.5 text-[11.5px] text-[var(--muted)]">
+                {{ t('探测') }} {{ j.probeHost }}:{{ j.probePort || 25565 }}{{ j.probeServerId ? ` · server_id=${j.probeServerId}` : '' }} → POST {{ j.url }}
+              </p>
+              <p v-else-if="j.url" class="mono mt-1.5 flex items-center gap-1 truncate text-[11.5px] text-[var(--muted)]">
                 {{ j.method }} {{ j.url }}
                 <a :href="j.url" target="_blank" rel="noopener" class="text-[var(--muted)] hover:text-[var(--accent)]"><ExternalLink :size="11" /></a>
               </p>
@@ -331,6 +375,29 @@ function stateIcon(s?: JobState | null) {
             <label class="label">{{ t('任务名称') }}</label>
             <input v-model="form.name" class="input" :placeholder="t('例如：workbuddy-trae-checkin')" />
           </div>
+          <div class="field">
+            <label class="label">{{ t('任务类型') }}</label>
+            <select v-model="form.kind" class="select">
+              <option value="http">{{ t('外部回调（HTTP）') }}</option>
+              <option value="mcprobe">{{ t('MC 服务器探测上报') }}</option>
+            </select>
+          </div>
+          <template v-if="form.kind === 'mcprobe'">
+            <div class="grid grid-cols-2 gap-3">
+              <div class="field">
+                <label class="label">{{ t('服务器地址') }}</label>
+                <input v-model="form.probeHost" class="input mono" placeholder="play.example.com" />
+              </div>
+              <div class="field">
+                <label class="label">{{ t('端口') }}</label>
+                <input v-model.number="form.probePort" type="number" class="input mono" placeholder="25565" />
+              </div>
+            </div>
+            <div class="field">
+              <label class="label">{{ t('上报服务器 ID（server_id，可选）') }}</label>
+              <input v-model="form.probeServerId" class="input mono" placeholder="1" />
+            </div>
+          </template>
           <div class="grid grid-cols-2 gap-3">
             <div class="field">
               <label class="label">{{ t('重复周期') }}</label>
@@ -349,17 +416,17 @@ function stateIcon(s?: JobState | null) {
             {{ t('触发器每 5 分钟一次：周期 10 分钟 + 偏移 0 → 每小时 :00/:10/:20… 触发；周期 60 分钟 + 偏移 15 → 每小时 :15 一次（UTC）。') }}
           </p>
           <div class="field">
-            <label class="label">{{ t('回调 URL') }}</label>
-            <input v-model="form.url" class="input mono" placeholder="https://example.workers.dev/api/cron" />
+            <label class="label">{{ form.kind === 'mcprobe' ? t('上报地址') : t('回调 URL') }}</label>
+            <input v-model="form.url" class="input mono" :placeholder="form.kind === 'mcprobe' ? 'https://example.com/api/monitor/ingest' : 'https://example.workers.dev/api/cron'" />
           </div>
           <div class="grid grid-cols-2 gap-3">
-            <div class="field">
+            <div v-if="form.kind !== 'mcprobe'" class="field">
               <label class="label">{{ t('方法') }}</label>
               <select v-model="form.method" class="select"><option>POST</option><option>GET</option></select>
             </div>
-            <div class="field">
+            <div class="field" :class="form.kind === 'mcprobe' ? 'col-span-2' : ''">
               <label class="label">{{ t('鉴权 Header') }}</label>
-              <input v-model="form.secretHeader" class="input mono" placeholder="X-Cron-Secret" />
+              <input v-model="form.secretHeader" class="input mono" :placeholder="form.kind === 'mcprobe' ? 'X-Monitor-Token' : 'X-Cron-Secret'" />
             </div>
           </div>
           <div class="field">

@@ -700,6 +700,16 @@ const dict: Record<string, string> = {
   '，前端静态资源走 Workers Static Assets，接口走同一 Worker 的': '; static assets are served by Workers Static Assets and the API by the same Worker\'s',
   '，跳过 {n} 条已有记录': ', {n} existing skipped',
   '## 项目简介\n\n支持标题、列表、代码块、链接……': '## Project intro\n\nHeadings, lists, code blocks, links…',
+  // ── 定时任务：MC 探测上报 ──
+  'MC 探测': 'MC probe',
+  '任务类型': 'Job type',
+  '外部回调（HTTP）': 'External callback (HTTP)',
+  'MC 服务器探测上报': 'MC server probe report',
+  '服务器地址': 'Server host',
+  '端口': 'Port',
+  '上报服务器 ID（server_id，可选）': 'Report server_id (optional)',
+  '上报地址': 'Report URL',
+  '探测': 'Probe',
 }
 
 /** 取文案：中文直接返回原文，英文查词典，没有则退回原文；{name} 占位替换 */

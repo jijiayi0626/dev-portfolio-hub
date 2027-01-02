@@ -9,7 +9,7 @@
  *  - 受克制的两个约束：单次触发最多运行 ~20s（到点不再起新任务），单任务失败不影响其他任务。
  */
 
-export type CronJobKind = 'http' | 'health' | 'releases'
+export type CronJobKind = 'http' | 'health' | 'releases' | 'mcprobe'
 
 export interface CronJob {
   id: string
@@ -25,6 +25,11 @@ export interface CronJob {
   secretHeader?: string
   secretValue?: string
   note?: string
+  /** mcprobe：要探测的 MC 服务器主机名 / 端口 */
+  probeHost?: string
+  probePort?: number
+  /** mcprobe：上报时带的 server_id（不填则用 address = host:port 让监控端匹配） */
+  probeServerId?: number
 }
 
 export interface JobState {
@@ -66,7 +71,7 @@ export function normalizeJobs(raw: any): CronJob[] {
       if (seen.has(id)) continue
       seen.add(id)
       const base = builtin.get(id)
-      const kind: CronJobKind = ['http', 'health', 'releases'].includes(r.kind) ? r.kind : base?.kind || 'http'
+      const kind: CronJobKind = ['http', 'health', 'releases', 'mcprobe'].includes(r.kind) ? r.kind : base?.kind || 'http'
       list.push({
         id,
         name: String(r.name || base?.name || id),
@@ -79,6 +84,11 @@ export function normalizeJobs(raw: any): CronJob[] {
         secretHeader: String(r.secretHeader ?? base?.secretHeader ?? ''),
         secretValue: String(r.secretValue ?? base?.secretValue ?? ''),
         note: String(r.note || base?.note || ''),
+        probeHost: String(r.probeHost ?? base?.probeHost ?? ''),
+        probePort: Number.isFinite(Number(r.probePort ?? base?.probePort))
+          ? Number(r.probePort ?? base?.probePort)
+          : undefined,
+        probeServerId: Number(r.probeServerId ?? base?.probeServerId) || undefined,
       })
     }
   }

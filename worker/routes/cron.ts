@@ -66,7 +66,7 @@ cronRoutes.put('/jobs', async (c) => {
     const next: CronJob = {
       id,
       name: String(raw.name || existing?.name || id).trim(),
-      kind: raw.kind === 'health' || raw.kind === 'releases' ? raw.kind : 'http',
+      kind: raw.kind === 'health' || raw.kind === 'releases' || raw.kind === 'mcprobe' ? raw.kind : 'http',
       minute: snapMinute(Number.isFinite(Number(raw.minute)) ? Number(raw.minute) : existing?.minute ?? 0),
       every: snapEvery(raw.every === undefined ? existing?.every : raw.every),
       enabled: raw.enabled === undefined ? existing?.enabled ?? true : !!raw.enabled,
@@ -77,11 +77,21 @@ cronRoutes.put('/jobs', async (c) => {
         ? String(raw.secretValue).trim()
         : existing?.secretValue || '',
       note: String(raw.note ?? existing?.note ?? '').trim(),
+      probeHost: String(raw.probeHost ?? existing?.probeHost ?? '').trim(),
+      probePort: Number.isFinite(Number(raw.probePort ?? existing?.probePort))
+        ? Number(raw.probePort ?? existing?.probePort)
+        : undefined,
+      probeServerId: Number(raw.probeServerId ?? existing?.probeServerId) || undefined,
     }
-    if (next.kind === 'http' && !/^https?:\/\//i.test(next.url)) {
+    if ((next.kind === 'http' || next.kind === 'mcprobe') && !/^https?:\/\//i.test(next.url)) {
       return c.json({ code: 400, message: `任务「${next.name}」的回调地址必须是 http(s) URL` }, 400)
     }
-    if (next.kind !== 'http') {
+    if (next.kind === 'mcprobe') {
+      if (!next.probeHost) {
+        return c.json({ code: 400, message: `任务「${next.name}」需要填写要探测的 MC 服务器地址` }, 400)
+      }
+      next.method = 'POST'
+    } else if (next.kind !== 'http') {
       next.url = ''
       next.method = ''
     }
